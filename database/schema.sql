@@ -26,3 +26,20 @@ CREATE TABLE IF NOT EXISTS schools (
     INDEX idx_schools_status_type (status, type),
     INDEX idx_schools_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS staff (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    staff_number VARCHAR(40) NOT NULL UNIQUE,
+    full_name VARCHAR(120) NOT NULL,
+    role ENUM('Teacher', 'Head Teacher', 'Deputy Head', 'Administrator', 'Support Staff') NOT NULL DEFAULT 'Teacher',
+    department VARCHAR(100) NOT NULL DEFAULT '',
+    school_id BIGINT UNSIGNED NULL,
+    email VARCHAR(254) NOT NULL DEFAULT '',
+    phone VARCHAR(40) NOT NULL DEFAULT '',
+    status ENUM('Active', 'On Leave', 'Inactive') NOT NULL DEFAULT 'Active',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_staff_status_role (status, role),
+    INDEX idx_staff_school (school_id),
+    INDEX idx_staff_name (full_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
