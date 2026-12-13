@@ -11,14 +11,25 @@ final class UserRepository
     {
     }
 
-    public function findActiveByEmail(string $email): ?array
+    public function findActiveByIdentifier(string $identifier): ?array
     {
         $statement = $this->connection->prepare(
-            'SELECT id, name, email, password_hash, role FROM users WHERE email = :email AND is_active = 1 LIMIT 1'
+            'SELECT u.id, u.name, u.email, u.password_hash, u.role
+             FROM users u
+             LEFT JOIN staff s ON s.user_id = u.id
+             WHERE u.is_active = 1
+               AND (LOWER(u.email) = :email OR s.staff_number = :staff_number
+                    OR s.phone = :phone OR LOWER(s.email) = :staff_email)
+             LIMIT 2'
         );
-        $statement->execute(['email' => $email]);
-        $user = $statement->fetch();
+        $statement->execute([
+            'email' => strtolower($identifier),
+            'staff_number' => strtoupper($identifier),
+            'phone' => $identifier,
+            'staff_email' => strtolower($identifier),
+        ]);
+        $matches = $statement->fetchAll();
 
-        return $user === false ? null : $user;
+        return count($matches) === 1 ? $matches[0] : null;
     }
 }

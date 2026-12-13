@@ -37,7 +37,9 @@ try {
     $pdo = Connection::get();
     $auth = new AuthController(new UserRepository($pdo));
     $schools = new SchoolController(new SchoolRepository($pdo));
-    $staff = new StaffController(new StaffRepository($pdo));
+    $staffRepository = new StaffRepository($pdo);
+    $staffRepository->ensureTable();
+    $staff = new StaffController($staffRepository);
 } catch (\PDOException $exception) {
     error_log('SMIS database connection failed: ' . $exception->getMessage());
     Smis\Http\Response::json(500, ['message' => 'The sign-in service is temporarily unavailable.']);

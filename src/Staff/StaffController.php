@@ -9,7 +9,7 @@ use Smis\Http\Response;
 
 final class StaffController
 {
-    private const ALLOWED_ROLES = ['Teacher', 'Head Teacher', 'Deputy Head', 'Administrator', 'Support Staff'];
+    private const ALLOWED_ROLES = ['Teacher', 'Head Teacher', 'Deputy Head', 'Administrator', 'System Administrator', 'School Administrator', 'Support Staff'];
     private const ALLOWED_STATUSES = ['Active', 'On Leave', 'Inactive'];
 
     public function __construct(private readonly StaffRepository $staff)
@@ -34,16 +34,21 @@ final class StaffController
     {
         $this->requireAdmin();
         $body = $this->readJsonBody();
-        $data = $this->validatePayload($body);
+        $data = $this->validatePayload($body, true);
 
         try {
             $member = $this->staff->create($data);
         } catch (PDOException $exception) {
             if ($this->isDuplicateEntry($exception)) {
-                Response::json(409, ['message' => 'A staff member with that staff number already exists.']);
+                Response::json(409, ['message' => 'The staff number or email is already in use.']);
             }
             error_log('SMIS staff create failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to create the staff record right now.']);
+        } catch (\InvalidArgumentException $exception) {
+            Response::json(422, ['message' => $exception->getMessage()]);
+        } catch (\RuntimeException $exception) {
+            error_log('SMIS staff number generation failed: ' . $exception->getMessage());
+            Response::json(503, ['message' => 'Unable to generate a staff number right now. Please try again.']);
         }
 
         Response::json(201, ['message' => 'Staff member created successfully.', 'staff' => $member]);
@@ -123,7 +128,7 @@ final class StaffController
         return (int)$id;
     }
 
-    private function validatePayload(array $body): array
+    private function validatePayload(array $body, bool $creating = false): array
     {
         $staffNumber = trim((string)($body['staff_number'] ?? ''));
         $fullName = trim((string)($body['full_name'] ?? ''));
@@ -137,7 +142,7 @@ final class StaffController
         if ($fullName === '' || mb_strlen($fullName) > 120) {
             Response::json(422, ['message' => 'Full name is required and must be 120 characters or fewer.']);
         }
-        if ($staffNumber === '' || mb_strlen($staffNumber) > 40) {
+        if ((!$creating && $staffNumber === '') || mb_strlen($staffNumber) > 40) {
             Response::json(422, ['message' => 'Staff number is required and must be 40 characters or fewer.']);
         }
         if (!in_array($role, self::ALLOWED_ROLES, true)) {
@@ -160,6 +165,9 @@ final class StaffController
                 Response::json(422, ['message' => 'Select a valid school.']);
             }
             $schoolId = (int)$parsedSchoolId;
+        }
+        if ($creating && $schoolId === null) {
+            Response::json(422, ['message' => 'Select a school to generate the staff number.']);
         }
 
         return [

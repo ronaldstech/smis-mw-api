@@ -16,22 +16,24 @@ final class AuthController
     public function login(): never
     {
         $body = json_decode(file_get_contents('php://input') ?: '', true);
-        $email = is_array($body) ? strtolower(trim((string)($body['email'] ?? ''))) : '';
+        $identifier = is_array($body)
+            ? trim((string)($body['identifier'] ?? $body['email'] ?? ''))
+            : '';
         $password = is_array($body) ? (string)($body['password'] ?? '') : '';
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '' || strlen($password) > 4096) {
-            Response::json(422, ['message' => 'Enter a valid email address and password.']);
+        if ($identifier === '' || mb_strlen($identifier) > 254 || $password === '' || strlen($password) > 4096) {
+            Response::json(422, ['message' => 'Enter your staff number, phone, or email and password.']);
         }
 
         try {
-            $user = $this->users->findActiveByEmail($email);
+            $user = $this->users->findActiveByIdentifier($identifier);
         } catch (PDOException $exception) {
             error_log('SMIS user lookup failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'The sign-in service is temporarily unavailable.']);
         }
 
         if ($user === null || !password_verify($password, $user['password_hash'])) {
-            Response::json(401, ['message' => 'Email or password is incorrect.']);
+            Response::json(401, ['message' => 'Staff number, phone, or email and password are incorrect.']);
         }
 
         session_regenerate_id(true);
