@@ -44,3 +44,41 @@ CREATE TABLE IF NOT EXISTS staff (
     INDEX idx_staff_school (school_id),
     INDEX idx_staff_name (full_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS students (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    student_number VARCHAR(40) NOT NULL UNIQUE,
+    full_name VARCHAR(120) NOT NULL,
+    first_name VARCHAR(60) NOT NULL DEFAULT '',
+    last_name VARCHAR(60) NOT NULL DEFAULT '',
+    middle_name VARCHAR(60) NOT NULL DEFAULT '',
+    gender ENUM('Female', 'Male', 'Other') NOT NULL,
+    date_of_birth DATE NULL,
+    grade VARCHAR(40) NOT NULL,
+    school_id BIGINT UNSIGNED NOT NULL,
+    guardian_name VARCHAR(120) NOT NULL DEFAULT '',
+    guardian_phone VARCHAR(40) NOT NULL DEFAULT '',
+    email VARCHAR(254) NOT NULL DEFAULT '',
+    status ENUM('Active', 'Inactive', 'Graduated', 'Transferred') NOT NULL DEFAULT 'Active',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_students_school_status (school_id, status),
+    INDEX idx_students_name (full_name),
+    INDEX idx_students_grade (grade)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS classes (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    class_name VARCHAR(80) NOT NULL,
+    section VARCHAR(20) NOT NULL DEFAULT '',
+    academic_year SMALLINT UNSIGNED NOT NULL,
+    school_id BIGINT UNSIGNED NOT NULL,
+    teacher_id BIGINT UNSIGNED NULL,
+    capacity SMALLINT UNSIGNED NOT NULL DEFAULT 30,
+    status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_classes_school_grade_section_year (school_id, class_name, section, academic_year),
+    INDEX idx_classes_school_status (school_id, status),
+    INDEX idx_classes_teacher (teacher_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
