@@ -52,6 +52,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && ($_GET['action'] ?? null) === 'health') {
+    try {
+        Connection::get()->query('SELECT 1');
+        Smis\Http\Response::json(200, ['status' => 'ok', 'database' => 'connected']);
+    } catch (\PDOException $exception) {
+        error_log('SMIS health check database connection failed: ' . $exception->getMessage());
+        Smis\Http\Response::json(503, ['status' => 'error', 'database' => 'unavailable']);
+    }
+}
+
 Session::start();
 
 $router = new Router();

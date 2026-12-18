@@ -22,6 +22,7 @@ In DirectAdmin File Manager, copy `config/database.local.php.example` to `config
 
 ## Routes
 
+- `GET /smis-backend/index.php?action=health` checks the database connection and returns a generic status.
 - `POST /smis-backend/index.php` with JSON `{ "email": "...", "password": "..." }` signs in and starts a PHP session.
 - `GET /smis-backend/index.php?action=me` returns the current session user.
 - `POST /smis-backend/index.php?action=logout` signs out.
