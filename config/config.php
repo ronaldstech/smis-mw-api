@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$localConfigPath = __DIR__ . '/database.local.php';
+$localConfigPath = __DIR__ . '/db.php';
 $localConfig = is_file($localConfigPath) ? require $localConfigPath : [];
 if (!is_array($localConfig)) {
     throw new RuntimeException('config/database.local.php must return an array.');
