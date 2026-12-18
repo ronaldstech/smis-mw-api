@@ -1,12 +1,28 @@
 <?php
 declare(strict_types=1);
 
+$localConfigPath = __DIR__ . '/database.local.php';
+$localConfig = is_file($localConfigPath) ? require $localConfigPath : [];
+if (!is_array($localConfig)) {
+    throw new RuntimeException('config/database.local.php must return an array.');
+}
+
+$localDatabasePassword = $localConfig['database_password'] ?? '';
+if (!is_string($localDatabasePassword)) {
+    throw new RuntimeException('The local database password must be a string.');
+}
+
+$databaseSetting = static function (string $name, string $default): string {
+    $value = getenv($name);
+    return $value === false || $value === '' ? $default : $value;
+};
+
 return [
     'database' => [
-        'host' => getenv('SMIS_DB_HOST') ?: '127.0.0.1',
-        'name' => getenv('SMIS_DB_NAME') ?: 'smis_mw',
-        'user' => getenv('SMIS_DB_USER') ?: 'root',
-        'password' => getenv('SMIS_DB_PASSWORD') ?: '',
+        'host' => $databaseSetting('SMIS_DB_HOST', 'localhost'),
+        'name' => $databaseSetting('SMIS_DB_NAME', 'ljughtze_smis_mw'),
+        'user' => $databaseSetting('SMIS_DB_USER', 'ljughtze_smis_mw'),
+        'password' => $databaseSetting('SMIS_DB_PASSWORD', $localDatabasePassword),
     ],
     'allowed_origins' => array_filter(array_map(
         'trim',

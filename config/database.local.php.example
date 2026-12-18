@@ -1,0 +1,6 @@
+<?php
+declare(strict_types=1);
+
+return [
+    'database_password' => 'REPLACE_WITH_HOSTED_DATABASE_PASSWORD',
+];
