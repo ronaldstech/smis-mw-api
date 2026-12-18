@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS users (
     name VARCHAR(120) NOT NULL,
     email VARCHAR(254) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
-    role ENUM('admin', 'teacher', 'student', 'parent') NOT NULL DEFAULT 'student',
+    role ENUM('admin', 'system_admin', 'school_admin', 'teacher', 'student', 'parent') NOT NULL DEFAULT 'student',
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS staff (
 CREATE TABLE IF NOT EXISTS students (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     student_number VARCHAR(40) NOT NULL UNIQUE,
+    school_mode ENUM('day', 'open') NOT NULL DEFAULT 'day',
     full_name VARCHAR(120) NOT NULL,
     first_name VARCHAR(60) NOT NULL DEFAULT '',
     last_name VARCHAR(60) NOT NULL DEFAULT '',
@@ -70,6 +71,7 @@ CREATE TABLE IF NOT EXISTS students (
 CREATE TABLE IF NOT EXISTS classes (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     class_name VARCHAR(80) NOT NULL,
+    school_mode ENUM('day', 'open') NOT NULL DEFAULT 'day',
     section VARCHAR(20) NOT NULL DEFAULT '',
     academic_year SMALLINT UNSIGNED NOT NULL,
     school_id BIGINT UNSIGNED NOT NULL,
@@ -78,7 +80,53 @@ CREATE TABLE IF NOT EXISTS classes (
     status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_classes_school_grade_section_year (school_id, class_name, section, academic_year),
+    UNIQUE KEY uq_classes_mode_school_grade_section_year (school_mode, school_id, class_name, section, academic_year),
     INDEX idx_classes_school_status (school_id, status),
     INDEX idx_classes_teacher (teacher_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS academic_years (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    school_id BIGINT UNSIGNED NOT NULL,
+    school_mode ENUM('day', 'open') NOT NULL DEFAULT 'day',
+    academic_year SMALLINT UNSIGNED NOT NULL,
+    year_label VARCHAR(24) NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    status ENUM('Planned', 'Active', 'Completed') NOT NULL DEFAULT 'Planned',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_academic_year_mode_school_year (school_mode, school_id, academic_year),
+    INDEX idx_academic_year_school_status (school_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS subjects (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    school_mode ENUM('day', 'open') NOT NULL DEFAULT 'day',
+    subject_code VARCHAR(24) NOT NULL,
+    subject_name VARCHAR(120) NOT NULL,
+    department ENUM('Sciences', 'Humanities', 'Languages') NOT NULL,
+    status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_subjects_mode_code (school_mode, subject_code),
+    INDEX idx_subjects_mode_status (school_mode, status),
+    INDEX idx_subjects_name (subject_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS grading_keys (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    school_id BIGINT UNSIGNED NOT NULL,
+    school_mode ENUM('day', 'open') NOT NULL DEFAULT 'day',
+    level ENUM('senior', 'junior') NOT NULL DEFAULT 'senior',
+    grade VARCHAR(24) NOT NULL,
+    min_score TINYINT UNSIGNED NOT NULL,
+    max_score TINYINT UNSIGNED NOT NULL,
+    remark VARCHAR(120) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_grading_keys_school_mode_level_grade (school_id, school_mode, level, grade),
+    INDEX idx_grading_keys_mode_school (school_mode, school_id),
+    CONSTRAINT fk_grading_keys_school FOREIGN KEY (school_id) REFERENCES schools (id) ON DELETE CASCADE,
+    CONSTRAINT chk_grading_keys_score_range CHECK (min_score <= max_score)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

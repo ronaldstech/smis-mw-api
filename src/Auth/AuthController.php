@@ -35,6 +35,9 @@ final class AuthController
         if ($user === null || !password_verify($password, $user['password_hash'])) {
             Response::json(401, ['message' => 'Staff number, phone, or email and password are incorrect.']);
         }
+        if ($user['role'] === 'school_admin' && $user['school_id'] === null) {
+            Response::json(403, ['message' => 'This school administrator account is not assigned to a school. Contact a system administrator.']);
+        }
 
         session_regenerate_id(true);
         $_SESSION['user'] = [
@@ -42,6 +45,7 @@ final class AuthController
             'name' => $user['name'],
             'email' => $user['email'],
             'role' => $user['role'],
+            'school_id' => $user['school_id'] !== null ? (int)$user['school_id'] : null,
         ];
         Response::json(200, ['message' => 'Signed in successfully.', 'user' => $_SESSION['user']]);
     }
@@ -49,6 +53,28 @@ final class AuthController
     public function currentUser(): never
     {
         if (!isset($_SESSION['user'])) Response::json(401, ['message' => 'Please sign in.']);
+        $userId = (int)($_SESSION['user']['id'] ?? 0);
+        try {
+            $user = $this->users->findActiveById($userId);
+        } catch (PDOException $exception) {
+            error_log('SMIS current user lookup failed: ' . $exception->getMessage());
+            Response::json(500, ['message' => 'The sign-in service is temporarily unavailable.']);
+        }
+        if ($user === null) {
+            unset($_SESSION['user']);
+            Response::json(401, ['message' => 'Your account is inactive. Please sign in again.']);
+        }
+        if ($user['role'] === 'school_admin' && $user['school_id'] === null) {
+            unset($_SESSION['user']);
+            Response::json(403, ['message' => 'This school administrator account is not assigned to a school.']);
+        }
+        $_SESSION['user'] = [
+            'id' => (int)$user['id'],
+            'name' => $user['name'],
+            'email' => $user['email'],
+            'role' => $user['role'],
+            'school_id' => $user['school_id'] !== null ? (int)$user['school_id'] : null,
+        ];
         Response::json(200, ['user' => $_SESSION['user']]);
     }
 

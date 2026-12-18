@@ -38,6 +38,8 @@ final class StaffRepository
                 INDEX idx_staff_name (full_name)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
         );
+        $modeColumn = $this->pdo->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'staff' AND COLUMN_NAME = 'school_mode'");
+        if ((int)$modeColumn->fetchColumn() > 0) $this->pdo->exec('ALTER TABLE staff DROP COLUMN school_mode');
 
         $roleType = $this->pdo->query(
             "SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS
@@ -59,20 +61,26 @@ final class StaffRepository
             $this->pdo->exec('ALTER TABLE staff ADD COLUMN user_id BIGINT UNSIGNED NULL UNIQUE AFTER phone');
         }
 
+        $this->pdo->exec(
+            "UPDATE staff SET school_id = NULL, department = ''
+             WHERE role = 'System Administrator' AND (school_id IS NOT NULL OR department <> '')"
+        );
+
         $this->tableEnsured = true;
     }
 
-    public function all(): array
+    public function all(?int $schoolId = null): array
     {
         $this->ensureTable();
-        $statement = $this->pdo->query(
+        $sql =
             'SELECT st.id, st.staff_number, st.full_name, st.role, st.department, st.school_id,
                     COALESCE(sc.name, \'\') AS school_name,
                     st.email, st.phone, st.status, st.created_at, st.updated_at
              FROM staff st
              LEFT JOIN schools sc ON sc.id = st.school_id
-             ORDER BY st.id DESC'
-        );
+             ' . ($schoolId === null ? '' : 'WHERE st.school_id = :school_id ') . 'ORDER BY st.id DESC';
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($schoolId === null ? [] : ['school_id' => $schoolId]);
 
         $rows = $statement->fetchAll();
         return array_map([$this, 'formatRow'], $rows);
@@ -99,16 +107,23 @@ final class StaffRepository
     public function create(array $data): array
     {
         $this->ensureTable();
-        $school = $this->pdo->prepare('SELECT code FROM schools WHERE id = :id LIMIT 1');
-        $school->execute(['id' => $data['school_id']]);
-        $schoolCode = $school->fetchColumn();
-        if ($schoolCode === false) {
-            throw new \InvalidArgumentException('The selected school does not exist.');
+        if ($data['role'] === 'System Administrator') {
+            $data['school_id'] = null;
+            $data['department'] = '';
         }
-
-        $schoolCode = strtoupper(trim((string)$schoolCode));
-        if (preg_match('/^[A-Z0-9_-]{1,31}$/', $schoolCode) !== 1) {
-            throw new \InvalidArgumentException('The selected school code cannot be used to generate a staff number.');
+        if ($data['role'] === 'System Administrator') {
+            $schoolCode = 'SYS-ADMIN';
+        } else {
+            $school = $this->pdo->prepare('SELECT code FROM schools WHERE id = :id LIMIT 1');
+            $school->execute(['id' => $data['school_id']]);
+            $schoolCode = $school->fetchColumn();
+            if ($schoolCode === false) {
+                throw new \InvalidArgumentException('The selected school does not exist.');
+            }
+            $schoolCode = strtoupper(trim((string)$schoolCode));
+            if (preg_match('/^[A-Z0-9_-]{1,31}$/', $schoolCode) !== 1) {
+                throw new \InvalidArgumentException('The selected school code cannot be used to generate a staff number.');
+            }
         }
         $prefix = $schoolCode . '-';
         $lockName = 'smis_staff_' . $schoolCode;
@@ -164,9 +179,12 @@ final class StaffRepository
             $userEmail = $data['email'] !== ''
                 ? $data['email']
                 : strtolower($data['staff_number']) . '@staff.smis.local';
-            $userRole = in_array($data['role'], ['Administrator', 'System Administrator', 'School Administrator'], true)
-                ? 'admin'
-                : 'teacher';
+            $userRole = match ($data['role']) {
+                'System Administrator' => 'system_admin',
+                'School Administrator' => 'school_admin',
+                'Administrator' => 'admin',
+                default => 'teacher',
+            };
             $createUser = $this->pdo->prepare(
                 'INSERT INTO users (name, email, password_hash, role, is_active)
                  VALUES (:name, :email, :password_hash, :role, :is_active)'
@@ -198,6 +216,10 @@ final class StaffRepository
     public function update(int $id, array $data): ?array
     {
         $this->ensureTable();
+        if ($data['role'] === 'System Administrator') {
+            $data['school_id'] = null;
+            $data['department'] = '';
+        }
         $existing = $this->findById($id);
         if ($existing === null) {
             return null;
@@ -236,9 +258,12 @@ final class StaffRepository
                 $userEmail = $data['email'] !== ''
                     ? $data['email']
                     : strtolower($data['staff_number']) . '@staff.smis.local';
-                $userRole = in_array($data['role'], ['Administrator', 'System Administrator', 'School Administrator'], true)
-                    ? 'admin'
-                    : 'teacher';
+                $userRole = match ($data['role']) {
+                    'System Administrator' => 'system_admin',
+                    'School Administrator' => 'school_admin',
+                    'Administrator' => 'admin',
+                    default => 'teacher',
+                };
                 $syncUser = $this->pdo->prepare(
                     'UPDATE users
                      SET name = :name, email = :email, role = :role, is_active = :is_active

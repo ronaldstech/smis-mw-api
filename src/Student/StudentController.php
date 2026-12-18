@@ -5,8 +5,10 @@ namespace Smis\Student;
 
 use DateTimeImmutable;
 use PDOException;
+use Smis\Auth\AdminAccess;
 use Smis\Database\StudentRepository;
 use Smis\Http\Response;
+use Smis\SchoolMode;
 
 final class StudentController
 {
@@ -19,9 +21,9 @@ final class StudentController
 
     public function index(): never
     {
-        $this->requireAdmin();
+        $schoolScope = AdminAccess::schoolScope();
         try {
-            $students = $this->students->all();
+            $students = $this->students->all($schoolScope);
         } catch (PDOException $exception) {
             error_log('SMIS students list failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to load students right now.']);
@@ -31,8 +33,10 @@ final class StudentController
 
     public function create(): never
     {
-        $this->requireAdmin();
+        $schoolScope = AdminAccess::schoolScope();
         $data = $this->validatePayload($this->readJsonBody());
+        $data['school_mode'] = SchoolMode::current();
+        AdminAccess::assertSchool($data['school_id'], $schoolScope);
         try {
             $student = $this->students->create($data);
         } catch (PDOException $exception) {
@@ -52,11 +56,20 @@ final class StudentController
 
     public function update(): never
     {
-        $this->requireAdmin();
+        $schoolScope = AdminAccess::schoolScope();
         $body = $this->readJsonBody();
         $id = $this->validateId($body['id'] ?? null);
         $data = $this->validatePayload($body);
+        $data['school_mode'] = SchoolMode::current();
+        $current = $this->students->findById($id);
+        if ($current === null) Response::json(404, ['message' => 'Student not found.']);
         try {
+            if ($schoolScope !== null) {
+                $existing = $this->students->findById($id);
+                if ($existing === null) Response::json(404, ['message' => 'Student not found.']);
+                AdminAccess::assertSchool($existing['school_id'], $schoolScope);
+                AdminAccess::assertSchool($data['school_id'], $schoolScope);
+            }
             $student = $this->students->update($id, $data);
         } catch (PDOException $exception) {
             error_log('SMIS student update failed: ' . $exception->getMessage());
@@ -70,10 +83,17 @@ final class StudentController
 
     public function delete(): never
     {
-        $this->requireAdmin();
+        $schoolScope = AdminAccess::schoolScope();
         $body = $this->readJsonBody();
         $id = $this->validateId($body['id'] ?? null);
         try {
+            $current = $this->students->findById($id);
+            if ($current === null) Response::json(404, ['message' => 'Student not found.']);
+            if ($schoolScope !== null) {
+                $existing = $this->students->findById($id);
+                if ($existing === null) Response::json(404, ['message' => 'Student not found.']);
+                AdminAccess::assertSchool($existing['school_id'], $schoolScope);
+            }
             $deleted = $this->students->delete($id);
         } catch (PDOException $exception) {
             error_log('SMIS student delete failed: ' . $exception->getMessage());
@@ -81,14 +101,6 @@ final class StudentController
         }
         if (!$deleted) Response::json(404, ['message' => 'Student not found.']);
         Response::json(200, ['message' => 'Student deleted successfully.']);
-    }
-
-    private function requireAdmin(): void
-    {
-        if (!isset($_SESSION['user'])) Response::json(401, ['message' => 'Please sign in.']);
-        if (strtolower(trim((string)($_SESSION['user']['role'] ?? ''))) !== 'admin') {
-            Response::json(403, ['message' => 'Administrator access required.']);
-        }
     }
 
     private function readJsonBody(): array

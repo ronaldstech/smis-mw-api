@@ -38,17 +38,26 @@ final class SchoolRepository
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
         );
 
+        $modeColumn = $this->pdo->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schools' AND COLUMN_NAME = 'school_mode'");
+        if ((int)$modeColumn->fetchColumn() > 0) {
+            $modeIndex = $this->pdo->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schools' AND INDEX_NAME = 'idx_schools_mode_status'");
+            if ((int)$modeIndex->fetchColumn() > 0) $this->pdo->exec('ALTER TABLE schools DROP INDEX idx_schools_mode_status');
+            $this->pdo->exec('ALTER TABLE schools DROP COLUMN school_mode');
+        }
+
         $this->tableEnsured = true;
     }
 
-    public function all(): array
+    public function all(?int $schoolId = null): array
     {
         $this->ensureTable();
-        $statement = $this->pdo->query(
-            'SELECT id, code, name, type, district, address, principal, email, phone, status, created_at, updated_at
-             FROM schools
-             ORDER BY id DESC'
-        );
+        $conditions = [];
+        $params = [];
+        if ($schoolId !== null) { $conditions[] = 'id = :school_id'; $params['school_id'] = $schoolId; }
+        $sql = 'SELECT id, code, name, type, district, address, principal, email, phone, status, created_at, updated_at
+                FROM schools ' . ($conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions) . ' ') . 'ORDER BY id DESC';
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($params);
 
         $rows = $statement->fetchAll();
         return array_map([$this, 'formatRow'], $rows);
@@ -142,4 +151,5 @@ final class SchoolRepository
         $row['id'] = (int)$row['id'];
         return $row;
     }
+
 }

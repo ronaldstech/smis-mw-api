@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace Smis\Classroom;
 
 use PDOException;
+use Smis\Auth\AdminAccess;
 use Smis\Database\ClassroomRepository;
 use Smis\Http\Response;
+use Smis\SchoolMode;
 
 final class ClassroomController
 {
@@ -17,9 +19,9 @@ final class ClassroomController
 
     public function index(): never
     {
-        $this->requireAdmin();
+        $schoolScope = AdminAccess::schoolScope();
         try {
-            $records = $this->classes->all();
+            $records = $this->classes->all($schoolScope);
         } catch (PDOException $exception) {
             error_log('SMIS classes list failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to load classes right now.']);
@@ -29,8 +31,10 @@ final class ClassroomController
 
     public function create(): never
     {
-        $this->requireAdmin();
+        $schoolScope = AdminAccess::schoolScope();
         $data = $this->validatePayload($this->readJsonBody());
+        $data['school_mode'] = SchoolMode::current();
+        AdminAccess::assertSchool($data['school_id'], $schoolScope);
         try {
             $class = $this->classes->create($data);
         } catch (PDOException $exception) {
@@ -47,11 +51,20 @@ final class ClassroomController
 
     public function update(): never
     {
-        $this->requireAdmin();
+        $schoolScope = AdminAccess::schoolScope();
         $body = $this->readJsonBody();
         $id = $this->validateId($body['id'] ?? null);
         $data = $this->validatePayload($body);
+        $data['school_mode'] = SchoolMode::current();
+        $current = $this->classes->findById($id);
+        if ($current === null) Response::json(404, ['message' => 'Class not found.']);
         try {
+            if ($schoolScope !== null) {
+                $existing = $this->classes->findById($id);
+                if ($existing === null) Response::json(404, ['message' => 'Class not found.']);
+                AdminAccess::assertSchool($existing['school_id'], $schoolScope);
+                AdminAccess::assertSchool($data['school_id'], $schoolScope);
+            }
             $class = $this->classes->update($id, $data);
         } catch (PDOException $exception) {
             if ($exception->getCode() === '23000') {
@@ -68,10 +81,17 @@ final class ClassroomController
 
     public function delete(): never
     {
-        $this->requireAdmin();
+        $schoolScope = AdminAccess::schoolScope();
         $body = $this->readJsonBody();
         $id = $this->validateId($body['id'] ?? null);
         try {
+            $current = $this->classes->findById($id);
+            if ($current === null) Response::json(404, ['message' => 'Class not found.']);
+            if ($schoolScope !== null) {
+                $existing = $this->classes->findById($id);
+                if ($existing === null) Response::json(404, ['message' => 'Class not found.']);
+                AdminAccess::assertSchool($existing['school_id'], $schoolScope);
+            }
             $deleted = $this->classes->delete($id);
         } catch (PDOException $exception) {
             error_log('SMIS class delete failed: ' . $exception->getMessage());
@@ -79,14 +99,6 @@ final class ClassroomController
         }
         if (!$deleted) Response::json(404, ['message' => 'Class not found.']);
         Response::json(200, ['message' => 'Class deleted successfully.']);
-    }
-
-    private function requireAdmin(): void
-    {
-        if (!isset($_SESSION['user'])) Response::json(401, ['message' => 'Please sign in.']);
-        if (strtolower(trim((string)($_SESSION['user']['role'] ?? ''))) !== 'admin') {
-            Response::json(403, ['message' => 'Administrator access required.']);
-        }
     }
 
     private function readJsonBody(): array

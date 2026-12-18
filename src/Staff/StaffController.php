@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Smis\Staff;
 
 use PDOException;
+use Smis\Auth\AdminAccess;
 use Smis\Database\StaffRepository;
 use Smis\Http\Response;
 
@@ -18,10 +19,10 @@ final class StaffController
 
     public function index(): never
     {
-        $this->requireAdmin();
+        $schoolScope = AdminAccess::schoolScope();
 
         try {
-            $records = $this->staff->all();
+            $records = $this->staff->all($schoolScope);
         } catch (PDOException $exception) {
             error_log('SMIS staff list failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to load staff right now.']);
@@ -32,9 +33,11 @@ final class StaffController
 
     public function create(): never
     {
-        $this->requireAdmin();
+        $schoolScope = AdminAccess::schoolScope();
         $body = $this->readJsonBody();
         $data = $this->validatePayload($body, true);
+        AdminAccess::assertSchool((int)$data['school_id'], $schoolScope);
+        $this->assertRoleAllowedForScope($data['role'], $schoolScope);
 
         try {
             $member = $this->staff->create($data);
@@ -56,10 +59,20 @@ final class StaffController
 
     public function update(): never
     {
-        $this->requireAdmin();
+        $schoolScope = AdminAccess::schoolScope();
         $body = $this->readJsonBody();
         $id = $this->validateId($body['id'] ?? null);
         $data = $this->validatePayload($body);
+        $current = $this->staff->findById($id);
+        if ($current === null) Response::json(404, ['message' => 'Staff member not found.']);
+        if ($schoolScope !== null) {
+            AdminAccess::assertSchool((int)$data['school_id'], $schoolScope);
+            $existing = $this->staff->findById($id);
+            if ($existing === null) Response::json(404, ['message' => 'Staff member not found.']);
+            AdminAccess::assertSchool((int)$existing['school_id'], $schoolScope);
+            $this->assertRoleAllowedForScope((string)$existing['role'], $schoolScope);
+        }
+        $this->assertRoleAllowedForScope($data['role'], $schoolScope);
 
         try {
             $member = $this->staff->update($id, $data);
@@ -80,11 +93,19 @@ final class StaffController
 
     public function delete(): never
     {
-        $this->requireAdmin();
+        $schoolScope = AdminAccess::schoolScope();
         $body = $this->readJsonBody();
         $id = $this->validateId($body['id'] ?? null);
 
         try {
+            $current = $this->staff->findById($id);
+            if ($current === null) Response::json(404, ['message' => 'Staff member not found.']);
+            if ($schoolScope !== null) {
+                $existing = $this->staff->findById($id);
+                if ($existing === null) Response::json(404, ['message' => 'Staff member not found.']);
+                AdminAccess::assertSchool((int)$existing['school_id'], $schoolScope);
+                $this->assertRoleAllowedForScope((string)$existing['role'], $schoolScope);
+            }
             $deleted = $this->staff->delete($id);
         } catch (PDOException $exception) {
             error_log('SMIS staff delete failed: ' . $exception->getMessage());
@@ -98,15 +119,10 @@ final class StaffController
         Response::json(200, ['message' => 'Staff member deleted successfully.']);
     }
 
-    private function requireAdmin(): void
+    private function assertRoleAllowedForScope(string $role, ?int $schoolScope): void
     {
-        if (!isset($_SESSION['user'])) {
-            Response::json(401, ['message' => 'Please sign in.']);
-        }
-
-        $role = strtolower(trim((string)($_SESSION['user']['role'] ?? '')));
-        if ($role !== 'admin') {
-            Response::json(403, ['message' => 'Administrator access required.']);
+        if ($schoolScope !== null && in_array($role, ['Administrator', 'System Administrator', 'School Administrator'], true)) {
+            Response::json(403, ['message' => 'School administrators cannot assign administrator roles.']);
         }
     }
 
@@ -148,6 +164,9 @@ final class StaffController
         if (!in_array($role, self::ALLOWED_ROLES, true)) {
             Response::json(422, ['message' => 'Select a valid staff role.']);
         }
+        if ($role === 'System Administrator') {
+            $department = '';
+        }
         if (!in_array($status, self::ALLOWED_STATUSES, true)) {
             Response::json(422, ['message' => 'Select a valid staff status (Active, On Leave, or Inactive).']);
         }
@@ -166,8 +185,10 @@ final class StaffController
             }
             $schoolId = (int)$parsedSchoolId;
         }
-        if ($creating && $schoolId === null) {
-            Response::json(422, ['message' => 'Select a school to generate the staff number.']);
+        if ($role === 'System Administrator') {
+            $schoolId = null;
+        } elseif ($schoolId === null) {
+            Response::json(422, ['message' => 'Select a school for this staff member.']);
         }
 
         return [

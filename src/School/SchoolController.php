@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace Smis\School;
 
 use PDOException;
+use Smis\Auth\AdminAccess;
 use Smis\Database\SchoolRepository;
 use Smis\Http\Response;
+use Smis\SchoolMode;
 
 final class SchoolController
 {
@@ -18,10 +20,11 @@ final class SchoolController
 
     public function index(): never
     {
-        $this->requireAdmin();
+        SchoolMode::current();
+        $schoolScope = AdminAccess::schoolScope();
 
         try {
-            $records = $this->schools->all();
+            $records = $this->schools->all($schoolScope);
         } catch (PDOException $exception) {
             error_log('SMIS schools list failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to load schools right now.']);
@@ -32,7 +35,8 @@ final class SchoolController
 
     public function create(): never
     {
-        $this->requireAdmin();
+        SchoolMode::current();
+        AdminAccess::requireSystemAdmin();
         $body = $this->readJsonBody();
         $data = $this->validatePayload($body);
 
@@ -51,9 +55,11 @@ final class SchoolController
 
     public function update(): never
     {
-        $this->requireAdmin();
+        SchoolMode::current();
+        $schoolScope = AdminAccess::schoolScope();
         $body = $this->readJsonBody();
         $id = $this->validateId($body['id'] ?? null);
+        AdminAccess::assertSchool($id, $schoolScope);
         $data = $this->validatePayload($body);
 
         try {
@@ -75,7 +81,8 @@ final class SchoolController
 
     public function delete(): never
     {
-        $this->requireAdmin();
+        SchoolMode::current();
+        AdminAccess::requireSystemAdmin();
         $body = $this->readJsonBody();
         $id = $this->validateId($body['id'] ?? null);
 
@@ -91,18 +98,6 @@ final class SchoolController
         }
 
         Response::json(200, ['message' => 'School deleted successfully.']);
-    }
-
-    private function requireAdmin(): void
-    {
-        if (!isset($_SESSION['user'])) {
-            Response::json(401, ['message' => 'Please sign in.']);
-        }
-
-        $role = strtolower(trim((string)($_SESSION['user']['role'] ?? '')));
-        if ($role !== 'admin') {
-            Response::json(403, ['message' => 'Administrator access required.']);
-        }
     }
 
     private function readJsonBody(): array

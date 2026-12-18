@@ -15,5 +15,11 @@ The backend is split by responsibility. `index.php` is the front controller; `sr
 - `POST /smis-backend/index.php` with JSON `{ "email": "...", "password": "..." }` signs in and starts a PHP session.
 - `GET /smis-backend/index.php?action=me` returns the current session user.
 - `POST /smis-backend/index.php?action=logout` signs out.
+- `GET /smis-backend/index.php?action=subjects&school_mode=day|open` lists subjects for the selected mode; POST actions `subjects/create`, `subjects/update`, and `subjects/delete` provide CRUD operations.
+- `GET /smis-backend/index.php?action=grading-keys&school_mode=day|open` lists grading keys; POST actions `grading-keys/create`, `grading-keys/update`, and `grading-keys/delete` provide CRUD operations scoped to the selected school and mode.
+
+## School modes
+
+School data routes accept `school_mode=day` or `school_mode=open`; omitted mode defaults to `day`. Schools and staff are shared between modes. Students, subjects, classes, academic years, and grading keys store their own mode, and list and mutation routes operate only on records in the requested mode. Existing mode-specific records are migrated to `day` by default when the backend starts; the SQL schema includes mode columns for new installations. Grading keys also validate school access and reject overlapping score ranges within a school's selected mode.
 
 Create accounts using `password_hash($password, PASSWORD_DEFAULT)` and store the result in `users.password_hash`. Never store plain text passwords. Use HTTPS in production and restrict `SMIS_ALLOWED_ORIGINS` to the frontend's exact origin.

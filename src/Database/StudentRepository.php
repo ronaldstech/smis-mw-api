@@ -23,6 +23,7 @@ final class StudentRepository
             "CREATE TABLE IF NOT EXISTS students (
                 id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
                 student_number VARCHAR(40) NOT NULL UNIQUE,
+                school_mode ENUM('day', 'open') NOT NULL DEFAULT 'day',
                 full_name VARCHAR(120) NOT NULL,
                 first_name VARCHAR(60) NOT NULL DEFAULT '',
                 last_name VARCHAR(60) NOT NULL DEFAULT '',
@@ -42,6 +43,10 @@ final class StudentRepository
                 INDEX idx_students_grade (grade)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         );
+        $modeCheck = $this->pdo->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'students' AND COLUMN_NAME = 'school_mode'");
+        if ((int)$modeCheck->fetchColumn() === 0) {
+            $this->pdo->exec("ALTER TABLE students ADD COLUMN school_mode ENUM('day', 'open') NOT NULL DEFAULT 'day' AFTER student_number");
+        }
         foreach (['first_name', 'last_name', 'middle_name'] as $nameColumn) {
             $check = $this->pdo->prepare(
                 "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
@@ -71,10 +76,10 @@ final class StudentRepository
         $this->tableEnsured = true;
     }
 
-    public function all(): array
+    public function all(?int $schoolId = null): array
     {
         $this->ensureTable();
-        $statement = $this->pdo->query(
+        $sql =
             "SELECT st.id, st.student_number, st.full_name, st.first_name, st.last_name, st.middle_name,
                     st.gender, st.date_of_birth,
                     st.grade, st.school_id, COALESCE(sc.name, '') AS school_name,
@@ -82,8 +87,9 @@ final class StudentRepository
                     st.created_at, st.updated_at
              FROM students st
              LEFT JOIN schools sc ON sc.id = st.school_id
-             ORDER BY st.id DESC"
-        );
+             WHERE st.school_mode = :school_mode " . ($schoolId === null ? '' : 'AND st.school_id = :school_id ') . 'ORDER BY st.id DESC';
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($schoolId === null ? ['school_mode' => \Smis\SchoolMode::current()] : ['school_mode' => \Smis\SchoolMode::current(), 'school_id' => $schoolId]);
         return array_map([$this, 'formatRow'], $statement->fetchAll());
     }
 
@@ -98,9 +104,9 @@ final class StudentRepository
                     st.created_at, st.updated_at
              FROM students st
              LEFT JOIN schools sc ON sc.id = st.school_id
-             WHERE st.id = :id LIMIT 1"
+             WHERE st.id = :id AND st.school_mode = :school_mode LIMIT 1"
         );
-        $statement->execute(['id' => $id]);
+        $statement->execute(['id' => $id, 'school_mode' => \Smis\SchoolMode::current()]);
         $row = $statement->fetch();
         return $row === false ? null : $this->formatRow($row);
     }
@@ -137,8 +143,8 @@ final class StudentRepository
 
             $insert = $this->pdo->prepare(
                 'INSERT INTO students
-                (student_number, full_name, first_name, last_name, middle_name, gender, date_of_birth, grade, school_id, guardian_name, guardian_phone, email, status)
-                 VALUES (:student_number, :full_name, :first_name, :last_name, :middle_name, :gender, :date_of_birth, :grade, :school_id, :guardian_name, :guardian_phone, :email, :status)'
+                (student_number, school_mode, full_name, first_name, last_name, middle_name, gender, date_of_birth, grade, school_id, guardian_name, guardian_phone, email, status)
+                 VALUES (:student_number, :school_mode, :full_name, :first_name, :last_name, :middle_name, :gender, :date_of_birth, :grade, :school_id, :guardian_name, :guardian_phone, :email, :status)'
             );
             $insert->execute($this->writeValues($data));
             $id = (int)$this->pdo->lastInsertId();
@@ -164,7 +170,7 @@ final class StudentRepository
                  last_name = :last_name, middle_name = :middle_name, gender = :gender,
                  date_of_birth = :date_of_birth, grade = :grade, school_id = :school_id,
                  guardian_name = :guardian_name, guardian_phone = :guardian_phone,
-                 email = :email, status = :status WHERE id = :id'
+                 email = :email, status = :status WHERE id = :id AND school_mode = :school_mode'
         );
         $values = $this->writeValues($data);
         unset($values['student_number']);
@@ -176,8 +182,8 @@ final class StudentRepository
     public function delete(int $id): bool
     {
         $this->ensureTable();
-        $statement = $this->pdo->prepare('DELETE FROM students WHERE id = :id');
-        $statement->execute(['id' => $id]);
+        $statement = $this->pdo->prepare('DELETE FROM students WHERE id = :id AND school_mode = :school_mode');
+        $statement->execute(['id' => $id, 'school_mode' => \Smis\SchoolMode::current()]);
         return $statement->rowCount() > 0;
     }
 
@@ -194,6 +200,7 @@ final class StudentRepository
     {
         return [
             'student_number' => $data['student_number'] ?? null,
+            'school_mode' => $data['school_mode'],
             'full_name' => $data['full_name'],
             'first_name' => $data['first_name'],
             'last_name' => $data['last_name'],
