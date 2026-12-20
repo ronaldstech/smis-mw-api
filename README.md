@@ -7,7 +7,7 @@ The backend is split by responsibility. `index.php` is the front controller; `sr
 1. Copy this `backend` folder into `C:\xampp\htdocs\smis-backend` so `index.php`, `config`, `src` and `database` sit together.
 2. In phpMyAdmin, select the database you already created and import `database/schema.sql`.
 3. Set `SMIS_DB_NAME`, `SMIS_DB_USER` and `SMIS_DB_PASSWORD` in the Apache/PHP environment to match that database. Defaults are `smis_mw`, `root` and a blank password. You can also edit `config/config.php` if your local XAMPP setup does not load environment variables.
-4. The default allowed frontend origins are `http://localhost:5173` and `http://127.0.0.1:5173`. Set `SMIS_ALLOWED_ORIGINS` to a comma-separated list of exact origins for your setup.
+4. The default allowed frontend origins are `http://localhost:5173`, `http://127.0.0.1:5173`, `https://smis-mw.online`, and `https://www.smis-mw.online`. Set `SMIS_ALLOWED_ORIGINS` to a comma-separated list of exact origins for your setup.
 5. Start Apache and MySQL. The frontend calls `http://localhost/smis-backend/index.php` by default; set `VITE_API_URL` in the frontend `.env` file to override it.
 
 ## Production database configuration
@@ -18,7 +18,7 @@ The hosted database defaults are already set in `config/config.php`:
 - Database: `ljughtze_smis_mw`
 - User: `ljughtze_smis_mw`
 
-In DirectAdmin File Manager, copy `config/database.local.php.example` to `config/database.local.php` and replace the placeholder with your database password. `database.local.php` is ignored by Git so the password is not committed. Keep that file private. The host, database name, and user can be overridden with `SMIS_DB_HOST`, `SMIS_DB_NAME`, and `SMIS_DB_USER` if your host changes them. Import `database/schema.sql` into the hosted database. Also set `SMIS_ALLOWED_ORIGINS` to the exact HTTPS origin of the production frontend if your host supports environment variables.
+In DirectAdmin File Manager, copy `config/database.local.php.example` to `config/database.local.php` and replace the placeholder with your database password. `database.local.php` is ignored by Git so the password is not committed. Keep that file private. The host, database name, and user can be overridden with `SMIS_DB_HOST`, `SMIS_DB_NAME`, and `SMIS_DB_USER` if your host changes them. Import `database/schema.sql` into the hosted database. Also set `SMIS_ALLOWED_ORIGINS` to the exact HTTPS origin(s) of the production frontend if your host supports environment variables. Configure the frontend's `VITE_API_URL` with an HTTPS API URL; browsers block API requests over HTTP from an HTTPS page.
 
 ## Routes
 
