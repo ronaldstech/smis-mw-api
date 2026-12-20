@@ -12,6 +12,25 @@ if (!is_string($localDatabasePassword)) {
     throw new RuntimeException('The local database password must be a string.');
 }
 
+$databaseEnvironment = $localConfig['database_environment'] ?? 'production';
+if (!is_string($databaseEnvironment) || !in_array($databaseEnvironment, ['development', 'production'], true)) {
+    throw new RuntimeException('The local database environment must be development or production.');
+}
+
+$databaseDefaults = $databaseEnvironment === 'development'
+    ? [
+        'host' => 'localhost',
+        'name' => 'smis_mw',
+        'user' => 'root',
+        'password' => '',
+    ]
+    : [
+        'host' => 'localhost',
+        'name' => 'ljughtze_smis_mw',
+        'user' => 'ljughtze_smis_mw',
+        'password' => $localDatabasePassword,
+    ];
+
 $databaseSetting = static function (string $name, string $default): string {
     $value = getenv($name);
     return $value === false || $value === '' ? $default : $value;
@@ -19,10 +38,10 @@ $databaseSetting = static function (string $name, string $default): string {
 
 return [
     'database' => [
-        'host' => $databaseSetting('SMIS_DB_HOST', 'localhost'),
-        'name' => $databaseSetting('SMIS_DB_NAME', 'ljughtze_smis_mw'),
-        'user' => $databaseSetting('SMIS_DB_USER', 'ljughtze_smis_mw'),
-        'password' => $databaseSetting('SMIS_DB_PASSWORD', $localDatabasePassword),
+        'host' => $databaseSetting('SMIS_DB_HOST', $databaseDefaults['host']),
+        'name' => $databaseSetting('SMIS_DB_NAME', $databaseDefaults['name']),
+        'user' => $databaseSetting('SMIS_DB_USER', $databaseDefaults['user']),
+        'password' => $databaseSetting('SMIS_DB_PASSWORD', $databaseDefaults['password']),
     ],
     'allowed_origins' => array_filter(array_map(
         'trim',
