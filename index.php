@@ -124,6 +124,7 @@ try {
     $router = new Router();
     $router->post('/', [$auth, 'login']);
     $router->get('/me', [$auth, 'currentUser']);
+    $router->get('/login-logs', [$auth, 'loginLogs']);
     $router->post('/logout', [$auth, 'logout']);
     $router->get('/schools', [$schools, 'index']);
     $router->post('/schools/create', [$schools, 'create']);
