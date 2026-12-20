@@ -36,13 +36,15 @@ final class SchoolController
     public function create(): never
     {
         SchoolMode::current();
-        AdminAccess::requireSystemAdmin();
+        AdminAccess::schoolScope();
         $body = $this->readJsonBody();
         $data = $this->validatePayload($body);
 
         try {
             $school = $this->schools->create($data);
+            $this->logActivity('school_create', 'SUCCESS', "Created school: {$data['name']} ({$data['code']})");
         } catch (PDOException $exception) {
+            $this->logActivity('school_create', 'FAILURE', 'Duplicate code or database error: ' . $exception->getMessage());
             if ($this->isDuplicateEntry($exception)) {
                 Response::json(409, ['message' => 'A school with that code already exists.']);
             }
@@ -64,7 +66,9 @@ final class SchoolController
 
         try {
             $school = $this->schools->update($id, $data);
+            $this->logActivity('school_update', 'SUCCESS', "Updated school ID $id: {$data['name']} ({$data['code']})");
         } catch (PDOException $exception) {
+            $this->logActivity('school_update', 'FAILURE', "Failed to update school ID $id: " . $exception->getMessage());
             if ($this->isDuplicateEntry($exception)) {
                 Response::json(409, ['message' => 'A school with that code already exists.']);
             }
@@ -82,13 +86,19 @@ final class SchoolController
     public function delete(): never
     {
         SchoolMode::current();
-        AdminAccess::requireSystemAdmin();
+        AdminAccess::schoolScope();
         $body = $this->readJsonBody();
         $id = $this->validateId($body['id'] ?? null);
 
         try {
             $deleted = $this->schools->delete($id);
+            if ($deleted) {
+                $this->logActivity('school_delete', 'SUCCESS', "Deleted school ID $id");
+            } else {
+                $this->logActivity('school_delete', 'FAILURE', "School ID $id not found for deletion");
+            }
         } catch (PDOException $exception) {
+            $this->logActivity('school_delete', 'FAILURE', "Failed to delete school ID $id: " . $exception->getMessage());
             error_log('SMIS school delete failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to delete the school right now.']);
         }
@@ -98,6 +108,29 @@ final class SchoolController
         }
 
         Response::json(200, ['message' => 'School deleted successfully.']);
+    }
+
+    private function logActivity(string $eventType, string $status, string $reason): void
+    {
+        try {
+            $pdo = \Smis\Database\Connection::get();
+            $pdo->exec("CREATE TABLE IF NOT EXISTS activity_logs (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                event_type VARCHAR(100) NOT NULL,
+                actor_identifier VARCHAR(254) NULL,
+                details TEXT NULL,
+                event_time VARCHAR(64) NOT NULL DEFAULT '',
+                status VARCHAR(32) NOT NULL DEFAULT 'SUCCESS',
+                reason TEXT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+
+            $user = $_SESSION['user']['email'] ?? $_SESSION['user']['name'] ?? 'System Admin';
+            $stmt = $pdo->prepare("INSERT INTO activity_logs (event_type, actor_identifier, details, event_time, status, reason) VALUES (?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$eventType, $user, 'School Management CRUD', date('Y-m-d H:i:s'), $status, $reason]);
+        } catch (\Exception $e) {
+            // Non-blocking
+        }
     }
 
     private function readJsonBody(): array
