@@ -45,13 +45,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 Session::start();
 
-$router = new Router();
 try {
     $pdo = Connection::get();
     $userRepository = new UserRepository($pdo);
     try {
         $userRepository->ensureRoleValues();
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         error_log('SMIS ensureRoleValues skipped: ' . $e->getMessage());
     }
 
@@ -60,7 +59,7 @@ try {
     $schoolRepository = new SchoolRepository($pdo);
     try {
         $schoolRepository->ensureTable();
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         error_log('SMIS school ensureTable skipped: ' . $e->getMessage());
     }
     $schools = new SchoolController($schoolRepository);
@@ -68,7 +67,7 @@ try {
     $staffRepository = new StaffRepository($pdo);
     try {
         $staffRepository->ensureTable();
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         error_log('SMIS staff ensureTable skipped: ' . $e->getMessage());
     }
     $staff = new StaffController($staffRepository);
@@ -76,7 +75,7 @@ try {
     $studentRepository = new StudentRepository($pdo);
     try {
         $studentRepository->ensureTable();
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         error_log('SMIS student ensureTable skipped: ' . $e->getMessage());
     }
     $students = new StudentController($studentRepository);
@@ -84,7 +83,7 @@ try {
     $classroomRepository = new ClassroomRepository($pdo);
     try {
         $classroomRepository->ensureTable();
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         error_log('SMIS classroom ensureTable skipped: ' . $e->getMessage());
     }
     $classes = new ClassroomController($classroomRepository);
@@ -92,38 +91,43 @@ try {
     $academicYearRepository = new AcademicYearRepository($pdo);
     try {
         $academicYearRepository->ensureTable();
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         error_log('SMIS academic year ensureTable skipped: ' . $e->getMessage());
     }
     $academicYears = new AcademicYearController($academicYearRepository);
 
-} catch (\PDOException $exception) {
-    error_log('SMIS database connection failed: ' . $exception->getMessage());
-    Smis\Http\Response::json(500, ['message' => 'The sign-in service is temporarily unavailable.']);
-}
+    $router = new Router();
+    $router->post('/', [$auth, 'login']);
+    $router->get('/me', [$auth, 'currentUser']);
+    $router->post('/logout', [$auth, 'logout']);
+    $router->get('/login-logs', [$auth, 'loginLogs']);
+    $router->get('/schools', [$schools, 'index']);
+    $router->post('/schools/create', [$schools, 'create']);
+    $router->post('/schools/update', [$schools, 'update']);
+    $router->post('/schools/delete', [$schools, 'delete']);
+    $router->get('/staff', [$staff, 'index']);
+    $router->post('/staff/create', [$staff, 'create']);
+    $router->post('/staff/update', [$staff, 'update']);
+    $router->post('/staff/delete', [$staff, 'delete']);
+    $router->get('/students', [$students, 'index']);
+    $router->post('/students/create', [$students, 'create']);
+    $router->post('/students/update', [$students, 'update']);
+    $router->post('/students/delete', [$students, 'delete']);
+    $router->get('/classes', [$classes, 'index']);
+    $router->post('/classes/create', [$classes, 'create']);
+    $router->post('/classes/update', [$classes, 'update']);
+    $router->post('/classes/delete', [$classes, 'delete']);
+    $router->get('/academic-years', [$academicYears, 'index']);
+    $router->post('/academic-years/create', [$academicYears, 'create']);
+    $router->post('/academic-years/update', [$academicYears, 'update']);
+    $router->post('/academic-years/delete', [$academicYears, 'delete']);
+    $router->dispatch();
 
-$router->post('/', [$auth, 'login']);
-$router->get('/me', [$auth, 'currentUser']);
-$router->post('/logout', [$auth, 'logout']);
-$router->get('/login-logs', [$auth, 'loginLogs']);
-$router->get('/schools', [$schools, 'index']);
-$router->post('/schools/create', [$schools, 'create']);
-$router->post('/schools/update', [$schools, 'update']);
-$router->post('/schools/delete', [$schools, 'delete']);
-$router->get('/staff', [$staff, 'index']);
-$router->post('/staff/create', [$staff, 'create']);
-$router->post('/staff/update', [$staff, 'update']);
-$router->post('/staff/delete', [$staff, 'delete']);
-$router->get('/students', [$students, 'index']);
-$router->post('/students/create', [$students, 'create']);
-$router->post('/students/update', [$students, 'update']);
-$router->post('/students/delete', [$students, 'delete']);
-$router->get('/classes', [$classes, 'index']);
-$router->post('/classes/create', [$classes, 'create']);
-$router->post('/classes/update', [$classes, 'update']);
-$router->post('/classes/delete', [$classes, 'delete']);
-$router->get('/academic-years', [$academicYears, 'index']);
-$router->post('/academic-years/create', [$academicYears, 'create']);
-$router->post('/academic-years/update', [$academicYears, 'update']);
-$router->post('/academic-years/delete', [$academicYears, 'delete']);
-$router->dispatch();
+} catch (\Throwable $exception) {
+    error_log('SMIS fatal error: ' . $exception->getMessage() . ' in ' . $exception->getFile() . ':' . $exception->getLine());
+    Smis\Http\Response::json(500, [
+        'error' => $exception->getMessage(),
+        'file' => $exception->getFile(),
+        'line' => $exception->getLine()
+    ]);
+}
