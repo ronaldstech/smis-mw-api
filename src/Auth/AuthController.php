@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Smis\Auth;
 
+use PDO;
 use PDOException;
 use Smis\Database\UserRepository;
 use Smis\Http\Response;
@@ -20,15 +21,31 @@ final class AuthController
             ? trim((string)($body['identifier'] ?? $body['email'] ?? ''))
             : '';
         $password = is_array($body) ? (string)($body['password'] ?? '') : '';
+        $deviceInfo = is_array($body) ? (string)($body['device_info'] ?? 'Unknown Device') : 'Unknown Device';
+        $loginTime = is_array($body) ? (string)($body['login_time'] ?? date('Y-m-d H:i:s')) : date('Y-m-d H:i:s');
 
         if ($identifier === '' || mb_strlen($identifier) > 254 || $password === '' || strlen($password) > 4096) {
             Response::json(422, ['message' => 'Enter your staff number, phone, or email and password.']);
         }
 
         try {
+            $pdo = \Smis\Database\Connection::get();
+            $pdo->exec("CREATE TABLE IF NOT EXISTS activity_logs (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                event_type VARCHAR(100) NOT NULL,
+                actor_identifier VARCHAR(254) NULL,
+                details TEXT NULL,
+                event_time VARCHAR(64) NOT NULL DEFAULT '',
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_activity_logs_event_time (event_type, event_time)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+
+            $stmt = $pdo->prepare("INSERT INTO activity_logs (event_type, actor_identifier, details, event_time) VALUES (?, ?, ?, ?)");
+            $stmt->execute(['login_attempt', $identifier, $deviceInfo, $loginTime]);
+
             $user = $this->users->findActiveByIdentifier($identifier);
         } catch (PDOException $exception) {
-            error_log('SMIS user lookup failed: ' . $exception->getMessage());
+            error_log('SMIS user lookup or login log failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'The sign-in service is temporarily unavailable.']);
         }
 
