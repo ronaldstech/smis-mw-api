@@ -30,22 +30,28 @@ final class AuthController
 
         try {
             $pdo = \Smis\Database\Connection::get();
-            $pdo->exec("CREATE TABLE IF NOT EXISTS activity_logs (
-                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-                event_type VARCHAR(100) NOT NULL,
-                actor_identifier VARCHAR(254) NULL,
-                details TEXT NULL,
-                event_time VARCHAR(64) NOT NULL DEFAULT '',
-                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                INDEX idx_activity_logs_event_time (event_type, event_time)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
 
-            $stmt = $pdo->prepare("INSERT INTO activity_logs (event_type, actor_identifier, details, event_time) VALUES (?, ?, ?, ?)");
-            $stmt->execute(['login_attempt', $identifier, $deviceInfo, $loginTime]);
+            // Safely wrap activity logging in try/catch so production DB privilege limits never block login
+            try {
+                $pdo->exec("CREATE TABLE IF NOT EXISTS activity_logs (
+                    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    event_type VARCHAR(100) NOT NULL,
+                    actor_identifier VARCHAR(254) NULL,
+                    details TEXT NULL,
+                    event_time VARCHAR(64) NOT NULL DEFAULT '',
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_activity_logs_event_time (event_type, event_time)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+
+                $stmt = $pdo->prepare("INSERT INTO activity_logs (event_type, actor_identifier, details, event_time) VALUES (?, ?, ?, ?)");
+                $stmt->execute(['login_attempt', $identifier, $deviceInfo, $loginTime]);
+            } catch (\Exception $logException) {
+                error_log('SMIS activity log insert failed: ' . $logException->getMessage());
+            }
 
             $user = $this->users->findActiveByIdentifier($identifier);
         } catch (PDOException $exception) {
-            error_log('SMIS user lookup or login log failed: ' . $exception->getMessage());
+            error_log('SMIS user lookup failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'The sign-in service is temporarily unavailable.']);
         }
 
