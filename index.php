@@ -49,27 +49,59 @@ $router = new Router();
 try {
     $pdo = Connection::get();
     $userRepository = new UserRepository($pdo);
-    $userRepository->ensureRoleValues();
+    try {
+        $userRepository->ensureRoleValues();
+    } catch (\Exception $e) {
+        error_log('SMIS ensureRoleValues skipped: ' . $e->getMessage());
+    }
+
     $auth = new AuthController($userRepository);
+
     $schoolRepository = new SchoolRepository($pdo);
-    $schoolRepository->ensureTable();
+    try {
+        $schoolRepository->ensureTable();
+    } catch (\Exception $e) {
+        error_log('SMIS school ensureTable skipped: ' . $e->getMessage());
+    }
     $schools = new SchoolController($schoolRepository);
+
     $staffRepository = new StaffRepository($pdo);
-    $staffRepository->ensureTable();
+    try {
+        $staffRepository->ensureTable();
+    } catch (\Exception $e) {
+        error_log('SMIS staff ensureTable skipped: ' . $e->getMessage());
+    }
     $staff = new StaffController($staffRepository);
+
     $studentRepository = new StudentRepository($pdo);
-    $studentRepository->ensureTable();
+    try {
+        $studentRepository->ensureTable();
+    } catch (\Exception $e) {
+        error_log('SMIS student ensureTable skipped: ' . $e->getMessage());
+    }
     $students = new StudentController($studentRepository);
+
     $classroomRepository = new ClassroomRepository($pdo);
-    $classroomRepository->ensureTable();
+    try {
+        $classroomRepository->ensureTable();
+    } catch (\Exception $e) {
+        error_log('SMIS classroom ensureTable skipped: ' . $e->getMessage());
+    }
     $classes = new ClassroomController($classroomRepository);
+
     $academicYearRepository = new AcademicYearRepository($pdo);
-    $academicYearRepository->ensureTable();
+    try {
+        $academicYearRepository->ensureTable();
+    } catch (\Exception $e) {
+        error_log('SMIS academic year ensureTable skipped: ' . $e->getMessage());
+    }
     $academicYears = new AcademicYearController($academicYearRepository);
+
 } catch (\PDOException $exception) {
     error_log('SMIS database connection failed: ' . $exception->getMessage());
     Smis\Http\Response::json(500, ['message' => 'The sign-in service is temporarily unavailable.']);
 }
+
 $router->post('/', [$auth, 'login']);
 $router->get('/me', [$auth, 'currentUser']);
 $router->post('/logout', [$auth, 'logout']);
