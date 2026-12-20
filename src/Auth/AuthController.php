@@ -69,16 +69,9 @@ final class AuthController
             $stmt = $pdo->query("SELECT id, actor_identifier AS identifier, details AS device_info, event_time AS login_time, created_at FROM activity_logs ORDER BY id DESC LIMIT 50");
             $logs = $stmt->fetchAll(PDO::FETCH_ASSOC);
             Response::json(200, ['logs' => $logs]);
-        } catch (\Throwable $e) {
-            try {
-                $pdo = \Smis\Database\Connection::get();
-                $stmt = $pdo->query("SELECT * FROM login_logs ORDER BY id DESC LIMIT 50");
-                $logs = $stmt->fetchAll(PDO::FETCH_ASSOC);
-                Response::json(200, ['logs' => $logs]);
-            } catch (\Throwable $err) {
-                error_log('SMIS login logs fetch failed: ' . $err->getMessage());
-                Response::json(200, ['logs' => []]);
-            }
+        } catch (\Throwable $exception) {
+            error_log('SMIS activity logs fetch failed: ' . $exception->getMessage());
+            Response::json(500, ['message' => 'Unable to load activity logs. Check the activity_logs table and server error log.']);
         }
     }
 
