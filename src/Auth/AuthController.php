@@ -31,18 +31,7 @@ final class AuthController
         try {
             $pdo = \Smis\Database\Connection::get();
 
-            // Safely wrap activity logging in try/catch so production DB privilege limits never block login
             try {
-                $pdo->exec("CREATE TABLE IF NOT EXISTS activity_logs (
-                    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-                    event_type VARCHAR(100) NOT NULL,
-                    actor_identifier VARCHAR(254) NULL,
-                    details TEXT NULL,
-                    event_time VARCHAR(64) NOT NULL DEFAULT '',
-                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    INDEX idx_activity_logs_event_time (event_type, event_time)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
-
                 $stmt = $pdo->prepare("INSERT INTO activity_logs (event_type, actor_identifier, details, event_time) VALUES (?, ?, ?, ?)");
                 $stmt->execute(['login_attempt', $identifier, $deviceInfo, $loginTime]);
             } catch (\Exception $logException) {
@@ -71,6 +60,26 @@ final class AuthController
             'school_id' => $user['school_id'] !== null ? (int)$user['school_id'] : null,
         ];
         Response::json(200, ['message' => 'Signed in successfully.', 'user' => $_SESSION['user']]);
+    }
+
+    public function loginLogs(): never
+    {
+        try {
+            $pdo = \Smis\Database\Connection::get();
+            $stmt = $pdo->query("SELECT id, actor_identifier AS identifier, details AS device_info, event_time AS login_time, created_at FROM activity_logs ORDER BY id DESC LIMIT 50");
+            $logs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            Response::json(200, ['logs' => $logs]);
+        } catch (\Throwable $e) {
+            try {
+                $pdo = \Smis\Database\Connection::get();
+                $stmt = $pdo->query("SELECT * FROM login_logs ORDER BY id DESC LIMIT 50");
+                $logs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                Response::json(200, ['logs' => $logs]);
+            } catch (\Throwable $err) {
+                error_log('SMIS login logs fetch failed: ' . $err->getMessage());
+                Response::json(200, ['logs' => []]);
+            }
+        }
     }
 
     public function currentUser(): never

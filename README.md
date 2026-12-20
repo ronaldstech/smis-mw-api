@@ -18,7 +18,7 @@ The hosted database defaults are already set in `config/config.php`:
 - Database: `ljughtze_smis_mw`
 - User: `ljughtze_smis_mw`
 
-In DirectAdmin File Manager, copy `config/database.local.php.example` to `config/database.local.php`, keep `database_environment` set to `production`, and replace the password placeholder. `database.local.php` is ignored by Git so the password is not committed. Keep that file private. The host, database name, and user can be overridden with `SMIS_DB_HOST`, `SMIS_DB_NAME`, and `SMIS_DB_USER` if your host changes them. Import `database/schema.sql` into the hosted database. Also set `SMIS_ALLOWED_ORIGINS` to the exact HTTPS origin(s) of the production frontend if your host supports environment variables. Configure the frontend's `VITE_API_URL` with an HTTPS API URL; browsers block API requests over HTTP from an HTTPS page.
+In DirectAdmin File Manager, copy `config/database.local.php.example` to `config/database.local.php`, keep `database_environment` set to `production`, and replace the password placeholder. `database.local.php` is ignored by Git so the password is not committed. Keep that file private. The host, database name, and user can be overridden with `SMIS_DB_HOST`, `SMIS_DB_NAME`, and `SMIS_DB_USER` if your host changes them. Import the updated `database/schema.sql` into the hosted database to create any missing tables, including `activity_logs`; its `CREATE TABLE IF NOT EXISTS` statement leaves existing tables unchanged. Also set `SMIS_ALLOWED_ORIGINS` to the exact HTTPS origin(s) of the production frontend if your host supports environment variables. Configure the frontend's `VITE_API_URL` with an HTTPS API URL; browsers block API requests over HTTP from an HTTPS page.
 
 ## Routes
 
