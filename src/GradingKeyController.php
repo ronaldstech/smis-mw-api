@@ -6,6 +6,7 @@ namespace Smis\Settings;
 use PDOException;
 use Smis\Auth\AdminAccess;
 use Smis\Database\GradingKeyRepository;
+use Smis\Database\ActivityLogger;
 use Smis\Http\Response;
 use Smis\SchoolMode;
 
@@ -41,6 +42,7 @@ final class GradingKeyController
             error_log('SMIS grading key create failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to create the grading key right now.']);
         }
+        ActivityLogger::record('grading_key_created', $key);
         Response::json(201, ['message' => 'Grading key created successfully.', 'grading_key' => $key]);
     }
 
@@ -63,6 +65,7 @@ final class GradingKeyController
             Response::json(500, ['message' => 'Unable to update the grading key right now.']);
         }
         if ($key === null) Response::json(404, ['message' => 'Grading key not found.']);
+        ActivityLogger::record('grading_key_updated', $key);
         Response::json(200, ['message' => 'Grading key updated successfully.', 'grading_key' => $key]);
     }
 
@@ -71,13 +74,16 @@ final class GradingKeyController
         $scope = AdminAccess::schoolScope();
         $body = $this->readBody();
         $id = $this->validateId($body['id'] ?? null);
+        $mode = SchoolMode::current();
+        $existing = $this->gradingKeys->findById($id, $mode, $scope);
         try {
-            $deleted = $this->gradingKeys->delete($id, SchoolMode::current(), $scope);
+            $deleted = $this->gradingKeys->delete($id, $mode, $scope);
         } catch (PDOException $exception) {
             error_log('SMIS grading key delete failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to delete the grading key right now.']);
         }
         if (!$deleted) Response::json(404, ['message' => 'Grading key not found.']);
+        ActivityLogger::record('grading_key_deleted', $existing ?? ['id' => $id, 'school_mode' => $mode]);
         Response::json(200, ['message' => 'Grading key deleted successfully.']);
     }
 

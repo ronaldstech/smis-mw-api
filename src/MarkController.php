@@ -6,6 +6,7 @@ namespace Smis\Subject;
 use PDOException;
 use Smis\Auth\AdminAccess;
 use Smis\Database\MarkRepository;
+use Smis\Database\ActivityLogger;
 use Smis\Http\Response;
 
 final class MarkController
@@ -99,6 +100,18 @@ final class MarkController
             Response::json(500, ['message' => 'Unable to save marks right now.']);
         }
 
+        ActivityLogger::record('marks_saved', [
+            'school_id' => $assignment['school_id'] ?? null,
+            'school_mode' => $assignment['school_mode'] ?? null,
+            'subject_teacher_id' => $assignment['id'] ?? $assignmentId,
+            'subject_name' => $assignment['subject_name'] ?? null,
+            'staff_name' => $assignment['staff_name'] ?? null,
+            'class_level' => $assignment['class_level'] ?? null,
+            'academic_year' => $assignment['year_label'] ?? null,
+            'saved_count' => $savedCount,
+            'entries' => $validatedEntries,
+        ]);
+
         Response::json(200, [
             'message' => sprintf('%d mark%s saved successfully.', $savedCount, $savedCount === 1 ? '' : 's'),
             'saved_count' => $savedCount,
@@ -131,6 +144,14 @@ final class MarkController
             Response::json(404, ['message' => 'Mark record not found.']);
         }
 
+        ActivityLogger::record('mark_deleted', [
+            'id' => (int)$id,
+            'school_id' => $existing['school_id'] ?? null,
+            'school_mode' => $existing['school_mode'] ?? null,
+            'subject_teacher_id' => $existing['subject_teacher_id'] ?? null,
+            'student_id' => $existing['student_id'] ?? null,
+            'score' => $existing['score'] ?? null,
+        ]);
         Response::json(200, ['message' => 'Mark cleared successfully.']);
     }
 

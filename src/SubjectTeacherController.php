@@ -6,6 +6,7 @@ namespace Smis\Subject;
 use PDOException;
 use Smis\Auth\AdminAccess;
 use Smis\Database\SubjectTeacherRepository;
+use Smis\Database\ActivityLogger;
 use Smis\Http\Response;
 use Smis\SchoolMode;
 
@@ -46,6 +47,7 @@ final class SubjectTeacherController
             Response::json(500, ['message' => 'Unable to assign the subject teacher right now.']);
         }
 
+        ActivityLogger::record('subject_teacher_created', $assignment);
         Response::json(201, ['message' => 'Subject teacher assigned successfully.', 'subject_teacher' => $assignment]);
     }
 
@@ -76,6 +78,7 @@ final class SubjectTeacherController
             Response::json(404, ['message' => 'Subject teacher assignment not found.']);
         }
 
+        ActivityLogger::record('subject_teacher_updated', $assignment);
         Response::json(200, ['message' => 'Subject teacher assignment updated successfully.', 'subject_teacher' => $assignment]);
     }
 
@@ -101,6 +104,7 @@ final class SubjectTeacherController
             Response::json(404, ['message' => 'Subject teacher assignment not found.']);
         }
 
+        ActivityLogger::record('subject_teacher_deleted', $existing);
         Response::json(200, ['message' => 'Subject teacher assignment removed successfully.']);
     }
 

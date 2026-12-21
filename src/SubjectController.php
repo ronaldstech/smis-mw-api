@@ -6,6 +6,7 @@ namespace Smis\Subject;
 use PDOException;
 use Smis\Auth\AdminAccess;
 use Smis\Database\SubjectRepository;
+use Smis\Database\ActivityLogger;
 use Smis\Http\Response;
 use Smis\SchoolMode;
 
@@ -40,6 +41,7 @@ final class SubjectController
             error_log('SMIS subject create failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to create the subject right now.']);
         }
+        ActivityLogger::record('subject_created', $subject);
         Response::json(201, ['message' => 'Subject created successfully.', 'subject' => $subject]);
     }
 
@@ -63,6 +65,7 @@ final class SubjectController
             Response::json(500, ['message' => 'Unable to update the subject right now.']);
         }
         if ($subject === null) Response::json(404, ['message' => 'Subject not found.']);
+        ActivityLogger::record('subject_updated', $subject);
         Response::json(200, ['message' => 'Subject updated successfully.', 'subject' => $subject]);
     }
 
@@ -71,13 +74,16 @@ final class SubjectController
         AdminAccess::requireSystemAdmin();
         $body = $this->readBody();
         $id = $this->validateId($body['id'] ?? null);
+        $mode = SchoolMode::current();
+        $existing = $this->subjects->findById($id, $mode);
         try {
-            $deleted = $this->subjects->delete($id, SchoolMode::current());
+            $deleted = $this->subjects->delete($id, $mode);
         } catch (PDOException $exception) {
             error_log('SMIS subject delete failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to delete the subject right now.']);
         }
         if (!$deleted) Response::json(404, ['message' => 'Subject not found.']);
+        ActivityLogger::record('subject_deleted', $existing ?? ['id' => $id, 'school_mode' => $mode]);
         Response::json(200, ['message' => 'Subject deleted successfully.']);
     }
 

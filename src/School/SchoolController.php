@@ -6,6 +6,7 @@ namespace Smis\School;
 use PDOException;
 use Smis\Auth\AdminAccess;
 use Smis\Database\SchoolRepository;
+use Smis\Database\ActivityLogger;
 use Smis\Http\Response;
 use Smis\SchoolMode;
 
@@ -42,7 +43,6 @@ final class SchoolController
 
         try {
             $school = $this->schools->create($data);
-            $this->logActivity('school_create', 'SUCCESS', "Created school: {$data['name']} ({$data['code']})");
         } catch (PDOException $exception) {
             $this->logActivity('school_create', 'FAILURE', 'Duplicate code or database error: ' . $exception->getMessage());
             if ($this->isDuplicateEntry($exception)) {
@@ -51,6 +51,8 @@ final class SchoolController
             error_log('SMIS school create failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to create the school right now.']);
         }
+
+        ActivityLogger::record('school_created', $school);
 
         Response::json(201, ['message' => 'School created successfully.', 'school' => $school]);
     }
@@ -66,7 +68,6 @@ final class SchoolController
 
         try {
             $school = $this->schools->update($id, $data);
-            $this->logActivity('school_update', 'SUCCESS', "Updated school ID $id: {$data['name']} ({$data['code']})");
         } catch (PDOException $exception) {
             $this->logActivity('school_update', 'FAILURE', "Failed to update school ID $id: " . $exception->getMessage());
             if ($this->isDuplicateEntry($exception)) {
@@ -80,6 +81,8 @@ final class SchoolController
             Response::json(404, ['message' => 'School not found.']);
         }
 
+        ActivityLogger::record('school_updated', $school);
+
         Response::json(200, ['message' => 'School updated successfully.', 'school' => $school]);
     }
 
@@ -91,10 +94,9 @@ final class SchoolController
         $id = $this->validateId($body['id'] ?? null);
 
         try {
+            $current = $this->schools->findById($id);
             $deleted = $this->schools->delete($id);
-            if ($deleted) {
-                $this->logActivity('school_delete', 'SUCCESS', "Deleted school ID $id");
-            } else {
+            if (!$deleted) {
                 $this->logActivity('school_delete', 'FAILURE', "School ID $id not found for deletion");
             }
         } catch (PDOException $exception) {
@@ -106,6 +108,8 @@ final class SchoolController
         if (!$deleted) {
             Response::json(404, ['message' => 'School not found.']);
         }
+
+        ActivityLogger::record('school_deleted', $current ?? ['id' => $id]);
 
         Response::json(200, ['message' => 'School deleted successfully.']);
     }
