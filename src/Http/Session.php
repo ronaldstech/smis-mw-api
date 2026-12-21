@@ -15,7 +15,7 @@ final class Session
             'path' => '/',
             'secure' => $isSecure,
             'httponly' => true,
-            'samesite' => 'Lax',
+            'samesite' => $isSecure ? 'None' : 'Lax',
         ]);
         session_start();
     }
