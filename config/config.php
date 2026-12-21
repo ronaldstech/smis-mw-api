@@ -33,6 +33,6 @@ return [
     ],
     'allowed_origins' => array_filter(array_map(
         'trim',
-        explode(',', getenv('SMIS_ALLOWED_ORIGINS') ?: 'http://localhost:5173,http://127.0.0.1:5173,https://smis-mw.online,https://www.smis-mw.online')
+        explode(',', getenv('SMIS_ALLOWED_ORIGINS') ?: 'http://localhost:5173,http://127.0.0.1:5173,https://smis-mw.online,https://www.smis-mw.online,http://192.168.1.168:5173')
     )),
 ];
