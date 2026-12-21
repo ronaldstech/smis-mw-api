@@ -9,25 +9,14 @@ final class ActivityLogger
     {
         try {
             $user = $_SESSION['user'] ?? [];
-            $name = trim((string)($record['full_name'] ?? ''));
-            $number = trim((string)($record['student_number'] ?? $record['staff_number'] ?? ''));
-            $parts = array_filter([
-                $name !== '' ? $name : null,
-                $number !== '' ? $number : null,
-                isset($record['id']) ? 'ID ' . (int)$record['id'] : null,
-                isset($record['school_mode']) ? ucfirst((string)$record['school_mode']) . ' mode' : null,
-                isset($record['role']) ? (string)$record['role'] : null,
-                isset($record['school_id']) ? 'School ' . (int)$record['school_id'] : null,
-                self::deviceLabel((string)($_SERVER['HTTP_USER_AGENT'] ?? '')),
-            ]);
-            $details = implode(' | ', $parts);
+            $details = self::deviceLabel((string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
             $statement = Connection::get()->prepare(
                 'INSERT INTO activity_logs (event_type, actor_identifier, details, event_time) VALUES (:event_type, :actor, :details, :event_time)'
             );
             $statement->execute([
                 'event_type' => $eventType,
                 'actor' => $user['email'] ?? null,
-                'details' => $details !== '' ? $details : 'Record activity',
+                'details' => $details,
                 'event_time' => date('Y-m-d H:i:s'),
             ]);
         } catch (\Throwable $exception) {
