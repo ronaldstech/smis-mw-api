@@ -157,3 +157,24 @@ CREATE TABLE IF NOT EXISTS subject_teachers (
     INDEX idx_subject_teachers_year (academic_year_id),
     INDEX idx_subject_teachers_staff (staff_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS student_marks (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    school_id BIGINT UNSIGNED NOT NULL,
+    school_mode ENUM('day', 'open') NOT NULL DEFAULT 'day',
+    subject_teacher_id BIGINT UNSIGNED NOT NULL,
+    academic_year_id BIGINT UNSIGNED NOT NULL,
+    subject_id BIGINT UNSIGNED NOT NULL,
+    staff_id BIGINT UNSIGNED NOT NULL,
+    student_id BIGINT UNSIGNED NOT NULL,
+    class_level VARCHAR(40) NOT NULL,
+    score DECIMAL(5,2) NOT NULL,
+    grade VARCHAR(24) NOT NULL DEFAULT '',
+    remark VARCHAR(120) NOT NULL DEFAULT '',
+    entered_by_user_id BIGINT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_student_marks_assignment_student (school_mode, subject_teacher_id, student_id),
+    INDEX idx_student_marks_school_mode (school_mode, school_id),
+    INDEX idx_student_marks_student (student_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

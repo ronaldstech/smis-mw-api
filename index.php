@@ -14,6 +14,7 @@ require_once __DIR__ . '/src/Database/ClassroomRepository.php';
 require_once __DIR__ . '/src/Database/AcademicYearRepository.php';
 require_once __DIR__ . '/src/Database/SubjectRepository.php';
 require_once __DIR__ . '/src/Database/SubjectTeacherRepository.php';
+require_once __DIR__ . '/src/Database/MarkRepository.php';
 require_once __DIR__ . '/src/Database/GradingKeyRepository.php';
 require_once __DIR__ . '/src/Auth/AuthController.php';
 require_once __DIR__ . '/src/School/SchoolController.php';
@@ -23,6 +24,7 @@ require_once __DIR__ . '/src/ClassroomController.php';
 require_once __DIR__ . '/src/AcademicYearController.php';
 require_once __DIR__ . '/src/SubjectController.php';
 require_once __DIR__ . '/src/SubjectTeacherController.php';
+require_once __DIR__ . '/src/MarkController.php';
 require_once __DIR__ . '/src/GradingKeyController.php';
 require_once __DIR__ . '/src/Router.php';
 require_once __DIR__ . '/src/SchoolMode.php';
@@ -36,6 +38,7 @@ use Smis\Database\ClassroomRepository;
 use Smis\Database\AcademicYearRepository;
 use Smis\Database\SubjectRepository;
 use Smis\Database\SubjectTeacherRepository;
+use Smis\Database\MarkRepository;
 use Smis\Database\GradingKeyRepository;
 use Smis\Database\UserRepository;
 use Smis\Http\Cors;
@@ -48,6 +51,7 @@ use Smis\Classroom\ClassroomController;
 use Smis\Settings\AcademicYearController;
 use Smis\Subject\SubjectController;
 use Smis\Subject\SubjectTeacherController;
+use Smis\Subject\MarkController;
 use Smis\Settings\GradingKeyController;
 
 Cors::sendHeaders();
@@ -125,6 +129,14 @@ try {
     }
     $subjectTeachers = new SubjectTeacherController($subjectTeacherRepository);
 
+    $markRepository = new MarkRepository($pdo);
+    try {
+        $markRepository->ensureTable();
+    } catch (\Throwable $e) {
+        error_log('SMIS mark ensureTable skipped: ' . $e->getMessage());
+    }
+    $marks = new MarkController($markRepository);
+
     $gradingKeyRepository = new GradingKeyRepository($pdo);
     try {
         $gradingKeyRepository->ensureTable();
@@ -166,6 +178,9 @@ try {
     $router->post('/subject-teachers/create', [$subjectTeachers, 'create']);
     $router->post('/subject-teachers/update', [$subjectTeachers, 'update']);
     $router->post('/subject-teachers/delete', [$subjectTeachers, 'delete']);
+    $router->get('/marks', [$marks, 'index']);
+    $router->post('/marks/save', [$marks, 'save']);
+    $router->post('/marks/delete', [$marks, 'delete']);
     $router->get('/grading-keys', [$gradingKeys, 'index']);
     $router->post('/grading-keys/create', [$gradingKeys, 'create']);
     $router->post('/grading-keys/update', [$gradingKeys, 'update']);
