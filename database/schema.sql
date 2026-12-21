@@ -140,3 +140,20 @@ CREATE TABLE IF NOT EXISTS grading_keys (
     CONSTRAINT fk_grading_keys_school FOREIGN KEY (school_id) REFERENCES schools (id) ON DELETE CASCADE,
     CONSTRAINT chk_grading_keys_score_range CHECK (min_score <= max_score)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS subject_teachers (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    school_id BIGINT UNSIGNED NOT NULL,
+    school_mode ENUM('day', 'open') NOT NULL DEFAULT 'day',
+    academic_year_id BIGINT UNSIGNED NOT NULL,
+    subject_id BIGINT UNSIGNED NOT NULL,
+    staff_id BIGINT UNSIGNED NOT NULL,
+    class_level VARCHAR(40) NOT NULL DEFAULT 'Form 1',
+    status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_subject_teachers_assignment (school_mode, school_id, academic_year_id, subject_id, staff_id, class_level),
+    INDEX idx_subject_teachers_school_mode (school_mode, school_id, status),
+    INDEX idx_subject_teachers_year (academic_year_id),
+    INDEX idx_subject_teachers_staff (staff_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
