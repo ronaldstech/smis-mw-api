@@ -5,10 +5,9 @@ The backend is split by responsibility. `index.php` is the front controller; `sr
 ## XAMPP setup
 
 1. Copy this `backend` folder into `C:\xampp\htdocs\smis-backend` so `index.php`, `config`, `src` and `database` sit together.
-2. In phpMyAdmin, create/select the `smis_mw` database and import `database/schema.sql`.
-3. In the ignored `config/database.local.php`, set `'database_environment' => 'development'`. This selects the XAMPP defaults: host `localhost`, database `smis_mw`, user `root`, and a blank password. Override these with `SMIS_DB_NAME`, `SMIS_DB_USER`, and `SMIS_DB_PASSWORD` if your local MySQL setup differs.
-4. The default allowed frontend origins are `http://localhost:5173`, `http://127.0.0.1:5173`, `https://smis-mw.online`, and `https://www.smis-mw.online`. Set `SMIS_ALLOWED_ORIGINS` to a comma-separated list of exact origins for your setup.
-5. Start Apache and MySQL. The frontend calls `http://localhost/smis-backend/index.php` by default; set `VITE_API_URL` in the frontend `.env` file to override it.
+2. The backend uses production database settings only. For a local database, set `SMIS_DB_NAME`, `SMIS_DB_USER`, and `SMIS_DB_PASSWORD` to the credentials configured in MySQL.
+3. The default allowed frontend origins are `http://localhost:5173`, `http://127.0.0.1:5173`, `https://smis-mw.online`, and `https://www.smis-mw.online`. Set `SMIS_ALLOWED_ORIGINS` to a comma-separated list of exact origins for your setup.
+4. Start Apache and MySQL. The frontend calls `http://localhost/smis-backend/index.php` by default; set `VITE_API_URL` in the frontend `.env` file to override it.
 
 ## Production database configuration
 
@@ -18,7 +17,7 @@ The hosted database defaults are already set in `config/config.php`:
 - Database: `ljughtze_smis_mw`
 - User: `ljughtze_smis_mw`
 
-In DirectAdmin File Manager, copy `config/database.local.php.example` to `config/database.local.php`, keep `database_environment` set to `production`, and replace the password placeholder. `database.local.php` is ignored by Git so the password is not committed. Keep that file private. The host, database name, and user can be overridden with `SMIS_DB_HOST`, `SMIS_DB_NAME`, and `SMIS_DB_USER` if your host changes them. Import the updated `database/schema.sql` into the hosted database to create any missing tables, including `activity_logs`; its `CREATE TABLE IF NOT EXISTS` statement leaves existing tables unchanged. Also set `SMIS_ALLOWED_ORIGINS` to the exact HTTPS origin(s) of the production frontend if your host supports environment variables. Configure the frontend's `VITE_API_URL` with an HTTPS API URL; browsers block API requests over HTTP from an HTTPS page.
+In DirectAdmin File Manager, copy `config/database.local.php.example` to `config/database.local.php` and replace the password placeholder with the hosted database password. `database.local.php` is ignored by Git so the password is not committed. Keep that file private. The host, database name, and user can be overridden with `SMIS_DB_HOST`, `SMIS_DB_NAME`, and `SMIS_DB_USER` if your host changes them. Import the updated `database/schema.sql` into the hosted database to create any missing tables, including `activity_logs`; its `CREATE TABLE IF NOT EXISTS` statement leaves existing tables unchanged. Also set `SMIS_ALLOWED_ORIGINS` to the exact HTTPS origin(s) of the production frontend if your host supports environment variables. Configure the frontend's `VITE_API_URL` with an HTTPS API URL; browsers block API requests over HTTP from an HTTPS page.
 
 ## Routes
 

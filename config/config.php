@@ -7,29 +7,17 @@ if (!is_array($localConfig)) {
     throw new RuntimeException('config/database.local.php must return an array.');
 }
 
-$localDatabasePassword = $localConfig['database_password'] ?? '';
-if (!is_string($localDatabasePassword)) {
+$databasePassword = $localConfig['database_password'] ?? '';
+if (!is_string($databasePassword)) {
     throw new RuntimeException('The local database password must be a string.');
 }
 
-$databaseEnvironment = $localConfig['database_environment'] ?? 'production';
-if (!is_string($databaseEnvironment) || !in_array($databaseEnvironment, ['development', 'production'], true)) {
-    throw new RuntimeException('The local database environment must be development or production.');
-}
-
-$databaseDefaults = $databaseEnvironment === 'production'
-    ? [
-        'host' => 'localhost',
-        'name' => 'smis_mw',
-        'user' => 'root',
-        'password' => '',
-    ]
-    : [
-        'host' => 'localhost',
-        'name' => 'ljughtze_smis_mw',
-        'user' => 'ljughtze_smis_mw',
-        'password' => $localDatabasePassword,
-    ];
+$databaseDefaults = [
+    'host' => 'localhost',
+    'name' => 'ljughtze_smis_mw',
+    'user' => 'ljughtze_smis_mw',
+    'password' => $databasePassword,
+];
 
 $databaseSetting = static function (string $name, string $default): string {
     $value = getenv($name);
