@@ -5,6 +5,7 @@ require_once __DIR__ . '/src/Http/Response.php';
 require_once __DIR__ . '/src/Http/Cors.php';
 require_once __DIR__ . '/src/Http/Session.php';
 require_once __DIR__ . '/src/Database/Connection.php';
+require_once __DIR__ . '/src/Database/ActivityLogger.php';
 require_once __DIR__ . '/src/Database/UserRepository.php';
 require_once __DIR__ . '/src/Auth/AdminAccess.php';
 require_once __DIR__ . '/src/Database/SchoolRepository.php';
