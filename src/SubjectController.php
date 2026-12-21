@@ -45,12 +45,16 @@ final class SubjectController
 
     public function update(): never
     {
-        AdminAccess::schoolScope();
+        $schoolScope = AdminAccess::schoolScope();
         $body = $this->readBody();
         $id = $this->validateId($body['id'] ?? null);
         $mode = SchoolMode::current();
-        if ($this->subjects->findById($id, $mode) === null) Response::json(404, ['message' => 'Subject not found.']);
+        $existing = $this->subjects->findById($id, $mode);
+        if ($existing === null) Response::json(404, ['message' => 'Subject not found.']);
         $data = $this->validate($body);
+        if ($schoolScope !== null && $data['subject_name'] !== $existing['subject_name']) {
+            Response::json(403, ['message' => 'Only system administrators can edit subject names.']);
+        }
         try {
             $subject = $this->subjects->update($id, $data, $mode);
         } catch (PDOException $exception) {
@@ -64,7 +68,7 @@ final class SubjectController
 
     public function delete(): never
     {
-        AdminAccess::schoolScope();
+        AdminAccess::requireSystemAdmin();
         $body = $this->readBody();
         $id = $this->validateId($body['id'] ?? null);
         try {
