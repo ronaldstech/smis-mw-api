@@ -83,11 +83,14 @@ final class GradingKeyController
 
     private function validate(array $body, ?int $schoolScope): array
     {
-        $rawSchoolId = filter_var($body['school_id'] ?? null, FILTER_VALIDATE_INT);
-        if ($rawSchoolId === false || $rawSchoolId <= 0) Response::json(422, ['message' => 'Select a valid school.']);
-        $schoolId = (int)$rawSchoolId;
-        AdminAccess::assertSchool($schoolId, $schoolScope);
-        if (!$this->gradingKeys->schoolExists($schoolId)) Response::json(422, ['message' => 'Select a school that exists.']);
+        $schoolId = $schoolScope;
+        if ($schoolScope === null) {
+            $rawSchoolId = filter_var($body['school_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($rawSchoolId === false || $rawSchoolId <= 0) Response::json(422, ['message' => 'Select a valid school.']);
+            $schoolId = (int)$rawSchoolId;
+        }
+        AdminAccess::assertSchool((int)$schoolId, $schoolScope);
+        if (!$this->gradingKeys->schoolExists((int)$schoolId)) Response::json(422, ['message' => 'Select a school that exists.']);
 
         $grade = trim((string)($body['grade'] ?? ''));
         $level = trim((string)($body['level'] ?? ''));
