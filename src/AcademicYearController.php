@@ -6,6 +6,7 @@ namespace Smis\Settings;
 use PDOException;
 use Smis\Auth\AdminAccess;
 use Smis\Database\AcademicYearRepository;
+use Smis\Database\ActivityLogger;
 use Smis\Http\Response;
 use Smis\SchoolMode;
 
@@ -40,6 +41,7 @@ final class AcademicYearController
             error_log('SMIS academic year create failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to create the academic year right now.']);
         }
+        ActivityLogger::record('academic_year_created', $year);
         Response::json(201, ['message' => 'Academic year created successfully.', 'academic_year' => $year]);
     }
 
@@ -63,6 +65,7 @@ final class AcademicYearController
             Response::json(500, ['message' => 'Unable to update the academic year right now.']);
         }
         if ($year === null) Response::json(404, ['message' => 'Academic year not found.']);
+        ActivityLogger::record('academic_year_updated', $year);
         Response::json(200, ['message' => 'Academic year updated successfully.', 'academic_year' => $year]);
     }
 
@@ -83,6 +86,7 @@ final class AcademicYearController
             Response::json(500, ['message' => 'Unable to delete the academic year right now.']);
         }
         if (!$deleted) Response::json(404, ['message' => 'Academic year not found.']);
+        ActivityLogger::record('academic_year_deleted', $existing);
         Response::json(200, ['message' => 'Academic year deleted successfully.']);
     }
 
