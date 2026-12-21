@@ -17,7 +17,7 @@ if (!is_string($databaseEnvironment) || !in_array($databaseEnvironment, ['develo
     throw new RuntimeException('The local database environment must be development or production.');
 }
 
-$databaseDefaults = $databaseEnvironment === 'development'
+$databaseDefaults = $databaseEnvironment === 'production'
     ? [
         'host' => 'localhost',
         'name' => 'smis_mw',
