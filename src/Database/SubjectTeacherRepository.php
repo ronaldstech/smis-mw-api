@@ -42,10 +42,21 @@ final class SubjectTeacherRepository
         $this->tableEnsured = true;
     }
 
-    public function all(?int $schoolId = null): array
+    public function all(?int $schoolId = null, ?int $staffId = null): array
     {
         $this->ensureTable();
         $mode = SchoolMode::current();
+        $conditions = ['st.school_mode = :school_mode'];
+        $params = ['school_mode' => $mode];
+        if ($schoolId !== null) {
+            $conditions[] = 'st.school_id = :school_id';
+            $params['school_id'] = $schoolId;
+        }
+        if ($staffId !== null) {
+            $conditions[] = 'st.staff_id = :staff_id';
+            $params['staff_id'] = $staffId;
+        }
+
         $sql =
             "SELECT st.id, st.school_id, COALESCE(sc.name, '') AS school_name,
                     st.school_mode, st.academic_year_id,
@@ -64,16 +75,11 @@ final class SubjectTeacherRepository
              LEFT JOIN academic_years ay ON ay.id = st.academic_year_id
              LEFT JOIN subjects sub ON sub.id = st.subject_id
              LEFT JOIN staff sf ON sf.id = st.staff_id
-             WHERE st.school_mode = :school_mode "
-            . ($schoolId === null ? '' : 'AND st.school_id = :school_id ')
-            . 'ORDER BY st.id DESC';
+             WHERE " . implode(' AND ', $conditions) . '
+             ORDER BY st.id DESC';
 
         $statement = $this->pdo->prepare($sql);
-        $statement->execute(
-            $schoolId === null
-                ? ['school_mode' => $mode]
-                : ['school_mode' => $mode, 'school_id' => $schoolId]
-        );
+        $statement->execute($params);
 
         return array_map([$this, 'formatRow'], $statement->fetchAll());
     }

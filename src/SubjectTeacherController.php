@@ -20,9 +20,10 @@ final class SubjectTeacherController
 
     public function index(): never
     {
-        $scope = AdminAccess::schoolScope();
+        $context = AdminAccess::staffContext();
+        $staffFilter = $context['role'] === 'teacher' ? $context['staff_id'] : null;
         try {
-            Response::json(200, ['subject_teachers' => $this->assignments->all($scope)]);
+            Response::json(200, ['subject_teachers' => $this->assignments->all($context['school_id'], $staffFilter)]);
         } catch (PDOException $exception) {
             error_log('SMIS subject teachers list failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to load subject teachers right now.']);

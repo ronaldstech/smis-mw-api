@@ -237,7 +237,7 @@ final class MarkRepository
     {
         $this->ensureTable();
         $statement = $this->pdo->prepare(
-            'SELECT id, school_id FROM student_marks WHERE id = :id AND school_mode = :school_mode LIMIT 1'
+            'SELECT id, school_id, staff_id FROM student_marks WHERE id = :id AND school_mode = :school_mode LIMIT 1'
         );
         $statement->execute(['id' => $id, 'school_mode' => SchoolMode::current()]);
         $row = $statement->fetch();
@@ -247,6 +247,7 @@ final class MarkRepository
         }
         $row['id'] = (int)$row['id'];
         $row['school_id'] = (int)$row['school_id'];
+        $row['staff_id'] = (int)$row['staff_id'];
         return $row;
     }
 

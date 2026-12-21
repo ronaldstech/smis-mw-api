@@ -19,6 +19,36 @@ final class AdminAccess
         Response::json(403, ['message' => 'Administrator access required.']);
     }
 
+    /** Returns ['role' => string, 'school_id' => ?int, 'staff_id' => ?int] for admins and teachers. */
+    public static function staffContext(): array
+    {
+        $user = self::activeUser();
+        $role = strtolower($user['role']);
+        if (in_array($role, ['admin', 'system_admin'], true)) {
+            return ['role' => $role, 'school_id' => null, 'staff_id' => null];
+        }
+        if ($role === 'school_admin' && $user['school_id'] !== null) {
+            return ['role' => $role, 'school_id' => (int)$user['school_id'], 'staff_id' => $user['staff_id']];
+        }
+        if ($role === 'teacher' && $user['school_id'] !== null && $user['staff_id'] !== null) {
+            return ['role' => $role, 'school_id' => (int)$user['school_id'], 'staff_id' => (int)$user['staff_id']];
+        }
+        Response::json(403, ['message' => 'Workspace access required.']);
+    }
+
+    public static function assertAssignmentAccess(array $assignment, array $context): void
+    {
+        if (in_array($context['role'], ['admin', 'system_admin'], true)) {
+            return;
+        }
+        if ((int)$assignment['school_id'] !== $context['school_id']) {
+            Response::json(403, ['message' => 'You can only access data for your assigned school.']);
+        }
+        if ($context['role'] === 'teacher' && (int)$assignment['staff_id'] !== $context['staff_id']) {
+            Response::json(403, ['message' => 'You can only access marks for your assigned subjects.']);
+        }
+    }
+
     public static function requireSystemAdmin(): void
     {
         $user = self::activeUser();
@@ -44,7 +74,7 @@ final class AdminAccess
         try {
             $pdo = Connection::get();
             $statement = $pdo->prepare(
-                'SELECT u.name, u.email, u.role, u.is_active, st.role AS staff_role, st.school_id
+                'SELECT u.name, u.email, u.role, u.is_active, st.id AS staff_id, st.role AS staff_role, st.school_id
                  FROM users u
                  LEFT JOIN staff st ON st.user_id = u.id
                       OR (st.user_id IS NULL AND (
@@ -69,11 +99,12 @@ final class AdminAccess
             'School Administrator' => 'school_admin',
             default => $user['role'],
         };
-        $schoolId = $role === 'school_admin' && $user['school_id'] !== null ? (int)$user['school_id'] : null;
+        $schoolId = $user['school_id'] !== null ? (int)$user['school_id'] : null;
+        $staffId = $user['staff_id'] !== null ? (int)$user['staff_id'] : null;
         $_SESSION['user']['name'] = $user['name'];
         $_SESSION['user']['email'] = $user['email'];
         $_SESSION['user']['role'] = $role;
         $_SESSION['user']['school_id'] = $schoolId;
-        return ['role' => $role, 'school_id' => $schoolId];
+        return ['role' => $role, 'school_id' => $schoolId, 'staff_id' => $staffId];
     }
 }

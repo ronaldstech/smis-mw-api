@@ -16,7 +16,7 @@ final class MarkController
 
     public function index(): never
     {
-        $scope = AdminAccess::schoolScope();
+        $context = AdminAccess::staffContext();
         $assignmentId = filter_var($_GET['subject_teacher_id'] ?? null, FILTER_VALIDATE_INT);
         if ($assignmentId === false || $assignmentId <= 0) {
             Response::json(422, ['message' => 'Select a valid subject teacher assignment.']);
@@ -27,7 +27,7 @@ final class MarkController
             if ($assignment === null) {
                 Response::json(404, ['message' => 'Subject teacher assignment not found.']);
             }
-            AdminAccess::assertSchool($assignment['school_id'], $scope);
+            AdminAccess::assertAssignmentAccess($assignment, $context);
 
             $roster = $this->marks->rosterWithMarks($assignment);
             $gradingRules = $this->marks->gradingRulesForAssignment($assignment);
@@ -45,7 +45,7 @@ final class MarkController
 
     public function save(): never
     {
-        $scope = AdminAccess::schoolScope();
+        $context = AdminAccess::staffContext();
         $body = $this->readBody();
         $assignmentId = filter_var($body['subject_teacher_id'] ?? null, FILTER_VALIDATE_INT);
         if ($assignmentId === false || $assignmentId <= 0) {
@@ -62,7 +62,7 @@ final class MarkController
             if ($assignment === null) {
                 Response::json(404, ['message' => 'Subject teacher assignment not found.']);
             }
-            AdminAccess::assertSchool($assignment['school_id'], $scope);
+            AdminAccess::assertAssignmentAccess($assignment, $context);
 
             $validatedEntries = [];
             foreach ($rawEntries as $entry) {
@@ -108,7 +108,7 @@ final class MarkController
 
     public function delete(): never
     {
-        $scope = AdminAccess::schoolScope();
+        $context = AdminAccess::staffContext();
         $body = $this->readBody();
         $id = filter_var($body['id'] ?? null, FILTER_VALIDATE_INT);
         if ($id === false || $id <= 0) {
@@ -120,7 +120,7 @@ final class MarkController
             if ($existing === null) {
                 Response::json(404, ['message' => 'Mark record not found.']);
             }
-            AdminAccess::assertSchool($existing['school_id'], $scope);
+            AdminAccess::assertAssignmentAccess($existing, $context);
             $deleted = $this->marks->deleteMark((int)$id);
         } catch (PDOException $exception) {
             error_log('SMIS mark delete failed: ' . $exception->getMessage());
