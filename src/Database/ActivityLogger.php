@@ -12,7 +12,7 @@ final class ActivityLogger
         try {
             $user = $_SESSION['user'] ?? [];
             $pdo = Connection::get();
-            self::ensureDeviceColumn($pdo);
+            self::ensureActivityColumns($pdo);
             $deviceInfo = (string)($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown device');
             $details = json_encode([
                 'action' => $eventType,
@@ -37,21 +37,27 @@ final class ActivityLogger
         }
     }
 
-    public static function ensureDeviceColumn(\PDO $pdo): void
+    public static function ensureActivityColumns(\PDO $pdo): void
     {
         if (self::$deviceColumnEnsured) return;
-        $check = $pdo->prepare(
-            "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'activity_logs' AND COLUMN_NAME = 'device'"
-        );
-        $check->execute();
-        if ((int)$check->fetchColumn() === 0) {
-            $pdo->exec("ALTER TABLE activity_logs ADD COLUMN device VARCHAR(255) NULL AFTER details");
+        foreach ([
+            'device' => 'VARCHAR(255) NULL AFTER details',
+            'status' => "VARCHAR(32) NOT NULL DEFAULT 'SUCCESS' AFTER event_time",
+            'reason' => 'TEXT NULL AFTER status',
+        ] as $column => $definition) {
+            $check = $pdo->prepare(
+                "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'activity_logs' AND COLUMN_NAME = :column_name"
+            );
+            $check->execute(['column_name' => $column]);
+            if ((int)$check->fetchColumn() === 0) {
+                $pdo->exec("ALTER TABLE activity_logs ADD COLUMN {$column} {$definition}");
+            }
         }
         self::$deviceColumnEnsured = true;
     }
 
-    private static function deviceLabel(string $userAgent): string
+    public static function deviceLabel(string $userAgent): string
     {
         $browser = match (true) {
             preg_match('/Edg\/(\d+)/', $userAgent, $matches) === 1 => 'Edge ' . $matches[1],

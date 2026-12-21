@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     details TEXT NULL,
     device VARCHAR(255) NULL,
     event_time VARCHAR(64) NOT NULL DEFAULT '',
+    status VARCHAR(32) NOT NULL DEFAULT 'SUCCESS',
+    reason TEXT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_activity_logs_event_time (event_type, event_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

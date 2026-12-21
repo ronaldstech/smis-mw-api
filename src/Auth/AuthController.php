@@ -21,10 +21,9 @@ final class AuthController
             ? trim((string)($body['identifier'] ?? $body['email'] ?? ''))
             : '';
         $password = is_array($body) ? (string)($body['password'] ?? '') : '';
-        $deviceInfo = is_array($body) ? (string)($body['device_info'] ?? 'Unknown Device') : 'Unknown Device';
-        $loginTime = is_array($body) ? (string)($body['login_time'] ?? date('Y-m-d H:i:s')) : date('Y-m-d H:i:s');
 
         if ($identifier === '' || mb_strlen($identifier) > 254 || $password === '' || strlen($password) > 4096) {
+            $this->logLoginActivity('login_failure', $identifier, 'FAILURE', 'Invalid login request.');
             Response::json(422, ['message' => 'Enter your staff number, phone, or email and password.']);
         }
 
@@ -37,60 +36,15 @@ final class AuthController
         }
 
         if ($user === null || !password_verify($password, $user['password_hash'])) {
-            try {
-                $pdo = \Smis\Database\Connection::get();
-                $pdo->exec("CREATE TABLE IF NOT EXISTS activity_logs (
-                    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-                    event_type VARCHAR(100) NOT NULL,
-                    actor_identifier VARCHAR(254) NULL,
-                    details TEXT NULL,
-                    event_time VARCHAR(64) NOT NULL DEFAULT '',
-                    status VARCHAR(32) NOT NULL DEFAULT 'SUCCESS',
-                    reason TEXT NULL,
-                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
-
-                $stmt = $pdo->prepare("INSERT INTO activity_logs (event_type, actor_identifier, details, event_time, status, reason) VALUES (?, ?, ?, ?, ?, ?)");
-                $stmt->execute(['login_failure', $identifier, $deviceInfo, $loginTime, 'FAILURE', 'Incorrect staff number, phone, email or password']);
-            } catch (\Exception $e) {}
+            $this->logLoginActivity('login_failure', $identifier, 'FAILURE', 'Incorrect staff number, phone, email or password.');
             Response::json(401, ['message' => 'Staff number, phone, or email and password are incorrect.']);
         }
         if ($user['role'] === 'school_admin' && $user['school_id'] === null) {
-            try {
-                $pdo = \Smis\Database\Connection::get();
-                $pdo->exec("CREATE TABLE IF NOT EXISTS activity_logs (
-                    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-                    event_type VARCHAR(100) NOT NULL,
-                    actor_identifier VARCHAR(254) NULL,
-                    details TEXT NULL,
-                    event_time VARCHAR(64) NOT NULL DEFAULT '',
-                    status VARCHAR(32) NOT NULL DEFAULT 'SUCCESS',
-                    reason TEXT NULL,
-                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
-
-                $stmt = $pdo->prepare("INSERT INTO activity_logs (event_type, actor_identifier, details, event_time, status, reason) VALUES (?, ?, ?, ?, ?, ?)");
-                $stmt->execute(['login_failure', $identifier, $deviceInfo, $loginTime, 'FAILURE', 'School administrator account not assigned to a school']);
-            } catch (\Exception $e) {}
+            $this->logLoginActivity('login_failure', $identifier, 'FAILURE', 'School administrator account not assigned to a school.', $user);
             Response::json(403, ['message' => 'This school administrator account is not assigned to a school. Contact a system administrator.']);
         }
 
-        try {
-            $pdo = \Smis\Database\Connection::get();
-            $pdo->exec("CREATE TABLE IF NOT EXISTS activity_logs (
-                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-                event_type VARCHAR(100) NOT NULL,
-                actor_identifier VARCHAR(254) NULL,
-                details TEXT NULL,
-                event_time VARCHAR(64) NOT NULL DEFAULT '',
-                status VARCHAR(32) NOT NULL DEFAULT 'SUCCESS',
-                reason TEXT NULL,
-                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
-
-            $stmt = $pdo->prepare("INSERT INTO activity_logs (event_type, actor_identifier, details, event_time, status, reason) VALUES (?, ?, ?, ?, ?, ?)");
-            $stmt->execute(['login_success', $identifier, $deviceInfo, $loginTime, 'SUCCESS', 'Signed in successfully']);
-        } catch (\Exception $e) {}
+        $this->logLoginActivity('login_success', $identifier, 'SUCCESS', 'Signed in successfully.', $user);
 
         session_regenerate_id(true);
         $_SESSION['user'] = [
@@ -117,7 +71,7 @@ final class AuthController
                 reason TEXT NULL,
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
-            \Smis\Database\ActivityLogger::ensureDeviceColumn($pdo);
+            \Smis\Database\ActivityLogger::ensureActivityColumns($pdo);
 
             $stmt = $pdo->query("SELECT COUNT(*) FROM activity_logs");
             $count = (int)$stmt->fetchColumn();
@@ -161,6 +115,48 @@ final class AuthController
             'school_id' => $user['school_id'] !== null ? (int)$user['school_id'] : null,
         ];
         Response::json(200, ['user' => $_SESSION['user']]);
+    }
+
+    private function logLoginActivity(string $eventType, string $identifier, string $status, string $reason, ?array $user = null): void
+    {
+        try {
+            $pdo = \Smis\Database\Connection::get();
+            $pdo->exec("CREATE TABLE IF NOT EXISTS activity_logs (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                event_type VARCHAR(100) NOT NULL,
+                actor_identifier VARCHAR(254) NULL,
+                details TEXT NULL,
+                device VARCHAR(255) NULL,
+                event_time VARCHAR(64) NOT NULL DEFAULT '',
+                status VARCHAR(32) NOT NULL DEFAULT 'SUCCESS',
+                reason TEXT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+            \Smis\Database\ActivityLogger::ensureActivityColumns($pdo);
+
+            $userAgent = (string)($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown device');
+            $details = json_encode([
+                'action' => $eventType,
+                'actor_name' => $user['name'] ?? null,
+                'actor_role' => $user['role'] ?? null,
+                'device_info' => substr($userAgent, 0, 1000),
+                'ip_address' => substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 64),
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $statement = $pdo->prepare(
+                'INSERT INTO activity_logs (event_type, actor_identifier, details, device, event_time, status, reason) VALUES (:event_type, :actor, :details, :device, :event_time, :status, :reason)'
+            );
+            $statement->execute([
+                'event_type' => $eventType,
+                'actor' => $identifier !== '' ? substr($identifier, 0, 254) : null,
+                'details' => $details ?: '{}',
+                'device' => \Smis\Database\ActivityLogger::deviceLabel($userAgent),
+                'event_time' => date('Y-m-d H:i:s'),
+                'status' => $status,
+                'reason' => $reason,
+            ]);
+        } catch (\Throwable $exception) {
+            error_log('SMIS login activity log write failed: ' . $exception->getMessage());
+        }
     }
 
     public function logout(): never
