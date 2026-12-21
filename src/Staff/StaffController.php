@@ -6,6 +6,7 @@ namespace Smis\Staff;
 use PDOException;
 use Smis\Auth\AdminAccess;
 use Smis\Database\StaffRepository;
+use Smis\Database\ActivityLogger;
 use Smis\Http\Response;
 
 final class StaffController
@@ -54,6 +55,14 @@ final class StaffController
             Response::json(503, ['message' => 'Unable to generate a staff number right now. Please try again.']);
         }
 
+        ActivityLogger::record('staff_created', [
+            'id' => $member['id'] ?? null,
+            'staff_number' => $member['staff_number'] ?? null,
+            'full_name' => $member['full_name'] ?? null,
+            'role' => $member['role'] ?? $data['role'],
+            'school_id' => $data['school_id'],
+        ]);
+
         Response::json(201, ['message' => 'Staff member created successfully.', 'staff' => $member]);
     }
 
@@ -88,6 +97,15 @@ final class StaffController
             Response::json(404, ['message' => 'Staff member not found.']);
         }
 
+        ActivityLogger::record('staff_updated', [
+            'id' => $member['id'] ?? $id,
+            'staff_number' => $member['staff_number'] ?? $current['staff_number'] ?? null,
+            'full_name' => $member['full_name'] ?? null,
+            'role' => $member['role'] ?? $data['role'],
+            'school_id' => $data['school_id'],
+            'changes' => $data,
+        ]);
+
         Response::json(200, ['message' => 'Staff member updated successfully.', 'staff' => $member]);
     }
 
@@ -115,6 +133,14 @@ final class StaffController
         if (!$deleted) {
             Response::json(404, ['message' => 'Staff member not found.']);
         }
+
+        ActivityLogger::record('staff_deleted', [
+            'id' => $id,
+            'staff_number' => $current['staff_number'] ?? null,
+            'full_name' => $current['full_name'] ?? null,
+            'role' => $current['role'] ?? null,
+            'school_id' => $current['school_id'] ?? null,
+        ]);
 
         Response::json(200, ['message' => 'Staff member deleted successfully.']);
     }

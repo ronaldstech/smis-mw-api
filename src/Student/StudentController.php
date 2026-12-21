@@ -7,6 +7,7 @@ use DateTimeImmutable;
 use PDOException;
 use Smis\Auth\AdminAccess;
 use Smis\Database\StudentRepository;
+use Smis\Database\ActivityLogger;
 use Smis\Http\Response;
 use Smis\SchoolMode;
 
@@ -51,6 +52,13 @@ final class StudentController
             error_log('SMIS student number generation failed: ' . $exception->getMessage());
             Response::json(503, ['message' => 'Unable to generate a student number right now. Please try again.']);
         }
+        ActivityLogger::record('student_created', [
+            'id' => $student['id'] ?? null,
+            'student_number' => $student['student_number'] ?? null,
+            'full_name' => $student['full_name'] ?? trim($data['first_name'] . ' ' . $data['last_name']),
+            'school_id' => $data['school_id'],
+            'school_mode' => $data['school_mode'],
+        ]);
         Response::json(201, ['message' => 'Student enrolled successfully.', 'student' => $student]);
     }
 
@@ -78,6 +86,14 @@ final class StudentController
             Response::json(422, ['message' => $exception->getMessage()]);
         }
         if ($student === null) Response::json(404, ['message' => 'Student not found.']);
+        ActivityLogger::record('student_updated', [
+            'id' => $student['id'] ?? $id,
+            'student_number' => $student['student_number'] ?? $current['student_number'] ?? null,
+            'full_name' => $student['full_name'] ?? trim($data['first_name'] . ' ' . $data['last_name']),
+            'school_id' => $data['school_id'],
+            'school_mode' => $data['school_mode'],
+            'changes' => $data,
+        ]);
         Response::json(200, ['message' => 'Student updated successfully.', 'student' => $student]);
     }
 
@@ -100,6 +116,13 @@ final class StudentController
             Response::json(500, ['message' => 'Unable to delete the student record right now.']);
         }
         if (!$deleted) Response::json(404, ['message' => 'Student not found.']);
+        ActivityLogger::record('student_deleted', [
+            'id' => $id,
+            'student_number' => $current['student_number'] ?? null,
+            'full_name' => $current['full_name'] ?? null,
+            'school_id' => $current['school_id'] ?? null,
+            'school_mode' => $current['school_mode'] ?? SchoolMode::current(),
+        ]);
         Response::json(200, ['message' => 'Student deleted successfully.']);
     }
 
