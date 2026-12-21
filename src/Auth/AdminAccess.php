@@ -49,6 +49,7 @@ final class AdminAccess
                  LEFT JOIN staff st ON st.user_id = u.id
                       OR (st.user_id IS NULL AND (
                           (CHAR_LENGTH(st.email) > 0 AND LOWER(st.email) = LOWER(u.email))
+                          OR LOWER(CONCAT(st.staff_number, \'@smis-mw.com\')) = LOWER(u.email)
                           OR LOWER(CONCAT(st.staff_number, \'@staff.smis.local\')) = LOWER(u.email)
                       ))
                  WHERE u.id = :id LIMIT 1'

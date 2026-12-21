@@ -142,6 +142,9 @@ final class StudentRepository
                 }
             }
             $data['student_number'] = $prefix . str_pad((string)($highest + 1), 3, '0', STR_PAD_LEFT);
+            if ($data['email'] === '') {
+                $data['email'] = strtolower($data['student_number']) . '@smis-mw.com';
+            }
 
             $insert = $this->pdo->prepare(
                 'INSERT INTO students

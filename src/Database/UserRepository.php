@@ -38,6 +38,7 @@ final class UserRepository
              LEFT JOIN staff s ON s.user_id = u.id
                   OR (s.user_id IS NULL AND (
                       (s.email <> '' AND LOWER(s.email) = LOWER(u.email))
+                      OR LOWER(CONCAT(s.staff_number, '@smis-mw.com')) = LOWER(u.email)
                       OR LOWER(CONCAT(s.staff_number, '@staff.smis.local')) = LOWER(u.email)
                   ))
              WHERE u.is_active = 1
@@ -68,6 +69,7 @@ final class UserRepository
              LEFT JOIN staff s ON s.user_id = u.id
                   OR (s.user_id IS NULL AND (
                       (s.email <> '' AND LOWER(s.email) = LOWER(u.email))
+                      OR LOWER(CONCAT(s.staff_number, '@smis-mw.com')) = LOWER(u.email)
                       OR LOWER(CONCAT(s.staff_number, '@staff.smis.local')) = LOWER(u.email)
                   ))
              WHERE u.id = :id AND u.is_active = 1 LIMIT 1"

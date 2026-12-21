@@ -65,6 +65,17 @@ final class StaffRepository
             "UPDATE staff SET school_id = NULL, department = ''
              WHERE role = 'System Administrator' AND (school_id IS NOT NULL OR department <> '')"
         );
+        $this->pdo->exec(
+            "UPDATE staff
+             SET email = LOWER(CONCAT(staff_number, '@smis-mw.com'))
+             WHERE (email = '' OR LOWER(email) LIKE '%@staff.smis.local') AND staff_number <> ''"
+        );
+        $this->pdo->exec(
+            "UPDATE IGNORE users u
+             INNER JOIN staff s ON s.user_id = u.id
+             SET u.email = LOWER(CONCAT(s.staff_number, '@smis-mw.com'))
+             WHERE LOWER(u.email) LIKE '%@staff.smis.local' AND s.staff_number <> ''"
+        );
 
         $this->tableEnsured = true;
     }
@@ -159,6 +170,9 @@ final class StaffRepository
                 }
             }
             $data['staff_number'] = $prefix . str_pad((string)($highest + 1), 3, '0', STR_PAD_LEFT);
+            if ($data['email'] === '') {
+                $data['email'] = strtolower($data['staff_number']) . '@smis-mw.com';
+            }
 
             $statement = $this->pdo->prepare(
                 'INSERT INTO staff (staff_number, full_name, role, department, school_id, email, phone, status)
@@ -176,9 +190,7 @@ final class StaffRepository
             ]);
 
             $id = (int)$this->pdo->lastInsertId();
-            $userEmail = $data['email'] !== ''
-                ? $data['email']
-                : strtolower($data['staff_number']) . '@staff.smis.local';
+            $userEmail = $data['email'];
             $userRole = match ($data['role']) {
                 'System Administrator' => 'system_admin',
                 'School Administrator' => 'school_admin',
@@ -230,6 +242,9 @@ final class StaffRepository
 
         $this->pdo->beginTransaction();
         try {
+            if ($data['email'] === '') {
+                $data['email'] = strtolower($data['staff_number']) . '@smis-mw.com';
+            }
             $statement = $this->pdo->prepare(
                 'UPDATE staff
                  SET staff_number = :staff_number,
@@ -255,9 +270,7 @@ final class StaffRepository
             ]);
 
             if ($linkedUserId !== false && $linkedUserId !== null) {
-                $userEmail = $data['email'] !== ''
-                    ? $data['email']
-                    : strtolower($data['staff_number']) . '@staff.smis.local';
+                $userEmail = $data['email'];
                 $userRole = match ($data['role']) {
                     'System Administrator' => 'system_admin',
                     'School Administrator' => 'school_admin',
