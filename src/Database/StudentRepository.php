@@ -117,10 +117,12 @@ final class StudentRepository
         $data['full_name'] = $this->fullName($data);
         $school = $this->schoolCode((int)$data['school_id']);
         $code = strtoupper(trim($school));
-        if (preg_match('/^[A-Z0-9_-]{1,31}$/', $code) !== 1) {
+        if (preg_match('/^[A-Z0-9_-]{1,30}$/', $code) !== 1) {
             throw new \InvalidArgumentException('The selected school code cannot be used to generate a student number.');
         }
-        $lockName = 'smis_student_' . $code;
+        $mode = ($data['school_mode'] ?? \Smis\SchoolMode::current()) === 'open' ? 'open' : 'day';
+        $modeTag = $mode === 'open' ? 'OPEN' : 'DAY';
+        $lockName = 'smis_student_' . $code . '_' . $modeTag;
         $lock = $this->pdo->prepare('SELECT GET_LOCK(:lock_name, 10)');
         $lock->execute(['lock_name' => $lockName]);
         if ((int)$lock->fetchColumn() !== 1) {
@@ -129,7 +131,7 @@ final class StudentRepository
 
         try {
             $this->pdo->beginTransaction();
-            $prefix = $code . '-';
+            $prefix = $code . '-' . $modeTag . '-';
             $prefixPattern = strtr($prefix, ['=' => '==', '_' => '=_', '%' => '=%']) . '%';
             $existing = $this->pdo->prepare("SELECT student_number FROM students WHERE student_number LIKE :prefix ESCAPE '='");
             $existing->execute(['prefix' => $prefixPattern]);
