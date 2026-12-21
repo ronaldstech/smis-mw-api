@@ -117,6 +117,7 @@ final class AuthController
                 reason TEXT NULL,
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+            \Smis\Database\ActivityLogger::ensureDeviceColumn($pdo);
 
             $stmt = $pdo->query("SELECT COUNT(*) FROM activity_logs");
             $count = (int)$stmt->fetchColumn();
@@ -125,7 +126,7 @@ final class AuthController
                 $seed->execute(['system_initialized', 'System', 'SMIS-MW System initialized', date('Y-m-d H:i:s'), 'SUCCESS', 'Activity logging system active and ready']);
             }
 
-            $stmt = $pdo->query("SELECT id, event_type, actor_identifier AS identifier, details AS device_info, event_time AS login_time, status, reason, created_at FROM activity_logs ORDER BY id DESC LIMIT 50");
+            $stmt = $pdo->query("SELECT id, event_type, actor_identifier AS identifier, details, device, event_time AS login_time, status, reason, created_at FROM activity_logs ORDER BY id DESC LIMIT 50");
             $logs = $stmt->fetchAll(PDO::FETCH_ASSOC);
             Response::json(200, ['logs' => $logs]);
         } catch (\Throwable $exception) {

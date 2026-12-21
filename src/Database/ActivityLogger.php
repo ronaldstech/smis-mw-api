@@ -5,23 +5,50 @@ namespace Smis\Database;
 
 final class ActivityLogger
 {
+    private static bool $deviceColumnEnsured = false;
+
     public static function record(string $eventType, array $record): void
     {
         try {
             $user = $_SESSION['user'] ?? [];
-            $details = self::deviceLabel((string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
-            $statement = Connection::get()->prepare(
-                'INSERT INTO activity_logs (event_type, actor_identifier, details, event_time) VALUES (:event_type, :actor, :details, :event_time)'
+            $pdo = Connection::get();
+            self::ensureDeviceColumn($pdo);
+            $deviceInfo = (string)($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown device');
+            $details = json_encode([
+                'action' => $eventType,
+                'record' => $record,
+                'actor_name' => $user['name'] ?? null,
+                'actor_role' => $user['role'] ?? null,
+                'device_info' => substr($deviceInfo, 0, 1000),
+                'ip_address' => substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 64),
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $statement = $pdo->prepare(
+                'INSERT INTO activity_logs (event_type, actor_identifier, details, device, event_time) VALUES (:event_type, :actor, :details, :device, :event_time)'
             );
             $statement->execute([
                 'event_type' => $eventType,
                 'actor' => $user['email'] ?? null,
-                'details' => $details,
+                'details' => $details ?: '{}',
+                'device' => self::deviceLabel($deviceInfo),
                 'event_time' => date('Y-m-d H:i:s'),
             ]);
         } catch (\Throwable $exception) {
             error_log('SMIS activity log write failed: ' . $exception->getMessage());
         }
+    }
+
+    public static function ensureDeviceColumn(\PDO $pdo): void
+    {
+        if (self::$deviceColumnEnsured) return;
+        $check = $pdo->prepare(
+            "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'activity_logs' AND COLUMN_NAME = 'device'"
+        );
+        $check->execute();
+        if ((int)$check->fetchColumn() === 0) {
+            $pdo->exec("ALTER TABLE activity_logs ADD COLUMN device VARCHAR(255) NULL AFTER details");
+        }
+        self::$deviceColumnEnsured = true;
     }
 
     private static function deviceLabel(string $userAgent): string

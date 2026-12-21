@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     event_type VARCHAR(100) NOT NULL,
     actor_identifier VARCHAR(254) NULL,
     details TEXT NULL,
+    device VARCHAR(255) NULL,
     event_time VARCHAR(64) NOT NULL DEFAULT '',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_activity_logs_event_time (event_type, event_time)
