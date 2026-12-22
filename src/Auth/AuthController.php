@@ -57,6 +57,53 @@ final class AuthController
         Response::json(200, ['message' => 'Signed in successfully.', 'user' => $_SESSION['user']]);
     }
 
+    public function updateProfile(): never
+    {
+        if (!isset($_SESSION['user'])) Response::json(401, ['message' => 'Please sign in.']);
+        $body = json_decode(file_get_contents('php://input') ?: '', true);
+        $name = is_array($body) ? trim((string)($body['name'] ?? '')) : '';
+        $email = is_array($body) ? strtolower(trim((string)($body['email'] ?? ''))) : '';
+        if (mb_strlen($name) < 2 || mb_strlen($name) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 254) {
+            Response::json(422, ['message' => 'Enter a valid name and email address.']);
+        }
+        try {
+            $userId = (int)$_SESSION['user']['id'];
+            $this->users->updateProfile($userId, $name, $email);
+            $_SESSION['user']['name'] = $name;
+            $_SESSION['user']['email'] = $email;
+            \Smis\Database\ActivityLogger::record('profile_updated', ['name' => $name, 'email' => $email]);
+            Response::json(200, ['user' => $_SESSION['user']]);
+        } catch (\PDOException $exception) {
+            if ((string)$exception->getCode() === '23000') Response::json(409, ['message' => 'That email address is already in use.']);
+            error_log('SMIS profile update failed: ' . $exception->getMessage());
+            Response::json(500, ['message' => 'Unable to update your profile right now.']);
+        }
+    }
+
+    public function changePassword(): never
+    {
+        if (!isset($_SESSION['user'])) Response::json(401, ['message' => 'Please sign in.']);
+        $body = json_decode(file_get_contents('php://input') ?: '', true);
+        $currentPassword = is_array($body) ? (string)($body['current_password'] ?? '') : '';
+        $newPassword = is_array($body) ? (string)($body['new_password'] ?? '') : '';
+        if ($currentPassword === '' || strlen($currentPassword) > 4096 || strlen($newPassword) < 12 || strlen($newPassword) > 4096) {
+            Response::json(422, ['message' => 'Enter your current password and a new password with at least 12 characters.']);
+        }
+        try {
+            $userId = (int)$_SESSION['user']['id'];
+            $user = $this->users->findActiveById($userId);
+            if ($user === null) Response::json(401, ['message' => 'Your account is no longer active.']);
+            if (!password_verify($currentPassword, (string)$user['password_hash'])) Response::json(403, ['message' => 'Your current password is incorrect.']);
+            if (password_verify($newPassword, (string)$user['password_hash'])) Response::json(422, ['message' => 'Choose a password different from your current password.']);
+            $this->users->updatePassword($userId, password_hash($newPassword, PASSWORD_DEFAULT));
+            \Smis\Database\ActivityLogger::record('password_changed', ['email' => $_SESSION['user']['email'] ?? null]);
+            session_regenerate_id(true);
+            Response::json(200, ['message' => 'Password changed successfully.']);
+        } catch (\Throwable $exception) {
+            error_log('SMIS password update failed: ' . $exception->getMessage());
+            Response::json(500, ['message' => 'Unable to change your password right now.']);
+        }
+    }
     public function loginLogs(): never
     {
         $role = strtolower(trim((string)($_SESSION['user']['role'] ?? '')));

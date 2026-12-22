@@ -11,6 +11,20 @@ final class UserRepository
     {
     }
 
+    public function updateProfile(int $id, string $name, string $email): void
+    {
+        $statement = $this->connection->prepare('UPDATE users SET name = :name, email = :email WHERE id = :id AND is_active = 1');
+        $statement->execute(['name' => $name, 'email' => $email, 'id' => $id]);
+        $staff = $this->connection->prepare('UPDATE staff SET full_name = :name, email = :email WHERE user_id = :id');
+        $staff->execute(['name' => $name, 'email' => $email, 'id' => $id]);
+    }
+
+    public function updatePassword(int $id, string $passwordHash): void
+    {
+        $statement = $this->connection->prepare('UPDATE users SET password_hash = :password_hash WHERE id = :id AND is_active = 1');
+        $statement->execute(['password_hash' => $passwordHash, 'id' => $id]);
+        if ($statement->rowCount() !== 1) throw new \RuntimeException('Active account was not updated.');
+    }
     public function ensureRoleValues(): void
     {
         $roleType = $this->connection->query(

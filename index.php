@@ -150,6 +150,8 @@ try {
     $router->post('/', [$auth, 'login']);
     $router->get('/me', [$auth, 'currentUser']);
     $router->get('/login-logs', [$auth, 'loginLogs']);
+    $router->post('/profile/update', [$auth, 'updateProfile']);
+    $router->post('/profile/password', [$auth, 'changePassword']);
     $router->post('/logout', [$auth, 'logout']);
     $router->get('/schools', [$schools, 'index']);
     $router->post('/schools/create', [$schools, 'create']);
