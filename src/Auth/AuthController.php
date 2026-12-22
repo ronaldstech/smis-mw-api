@@ -90,8 +90,8 @@ final class AuthController
         $body = json_decode(file_get_contents('php://input') ?: '', true);
         $currentPassword = is_array($body) ? (string)($body['current_password'] ?? '') : '';
         $newPassword = is_array($body) ? (string)($body['new_password'] ?? '') : '';
-        if ($currentPassword === '' || strlen($currentPassword) > 4096 || strlen($newPassword) < 12 || strlen($newPassword) > 4096) {
-            Response::json(422, ['message' => 'Enter your current password and a new password with at least 12 characters.']);
+        if ($currentPassword === '' || strlen($currentPassword) > 4096 || strlen($newPassword) < 6 || strlen($newPassword) > 4096) {
+            Response::json(422, ['message' => 'Enter your current password and a new password with at least 6 characters.']);
         }
         try {
             $userId = (int)$_SESSION['user']['id'];
