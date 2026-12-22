@@ -43,7 +43,7 @@ final class UserRepository
     public function findActiveByIdentifier(string $identifier): ?array
     {
         $statement = $this->connection->prepare(
-            "SELECT u.id, u.name, u.email, u.password_hash,
+            "SELECT u.id, u.name, u.email, u.password_hash, s.staff_number,
                     CASE WHEN s.role = 'System Administrator' THEN 'system_admin'
                          WHEN s.role = 'School Administrator' THEN 'school_admin'
                          ELSE u.role END AS role,
@@ -74,7 +74,7 @@ final class UserRepository
     public function findActiveById(int $id): ?array
     {
         $statement = $this->connection->prepare(
-            "SELECT u.id, u.name, u.email, u.password_hash,
+            "SELECT u.id, u.name, u.email, u.password_hash, s.staff_number,
                     CASE WHEN s.role = 'System Administrator' THEN 'system_admin'
                          WHEN s.role = 'School Administrator' THEN 'school_admin'
                          ELSE u.role END AS role,

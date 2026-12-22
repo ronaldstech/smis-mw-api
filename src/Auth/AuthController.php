@@ -52,6 +52,7 @@ final class AuthController
             'name' => $user['name'],
             'email' => $user['email'],
             'role' => $user['role'],
+            'staff_number' => $user['staff_number'] ?? null,
             'school_id' => $user['school_id'] !== null ? (int)$user['school_id'] : null,
         ];
         Response::json(200, ['message' => 'Signed in successfully.', 'user' => $_SESSION['user']]);
@@ -164,6 +165,7 @@ final class AuthController
             'name' => $user['name'],
             'email' => $user['email'],
             'role' => $user['role'],
+            'staff_number' => $user['staff_number'] ?? null,
             'school_id' => $user['school_id'] !== null ? (int)$user['school_id'] : null,
         ];
         Response::json(200, ['user' => $_SESSION['user']]);
