@@ -67,6 +67,7 @@ try {
     $pdo = Connection::get();
     $userRepository = new UserRepository($pdo);
     try {
+        $userRepository->ensurePhoneColumn();
         $userRepository->ensureRoleValues();
     } catch (\Throwable $e) {
         error_log('SMIS ensureRoleValues skipped: ' . $e->getMessage());

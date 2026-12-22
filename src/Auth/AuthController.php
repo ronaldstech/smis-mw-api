@@ -53,6 +53,7 @@ final class AuthController
             'email' => $user['email'],
             'role' => $user['role'],
             'staff_number' => $user['staff_number'] ?? null,
+            'phone' => $user['phone'] ?? null,
             'school_id' => $user['school_id'] !== null ? (int)$user['school_id'] : null,
         ];
         Response::json(200, ['message' => 'Signed in successfully.', 'user' => $_SESSION['user']]);
@@ -64,14 +65,16 @@ final class AuthController
         $body = json_decode(file_get_contents('php://input') ?: '', true);
         $name = is_array($body) ? trim((string)($body['name'] ?? '')) : '';
         $email = is_array($body) ? strtolower(trim((string)($body['email'] ?? ''))) : '';
-        if (mb_strlen($name) < 2 || mb_strlen($name) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 254) {
-            Response::json(422, ['message' => 'Enter a valid name and email address.']);
+        $phone = is_array($body) ? trim((string)($body['phone'] ?? '')) : '';
+        if (mb_strlen($name) < 2 || mb_strlen($name) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 254 || strlen($phone) > 40 || !preg_match('/^\+?[0-9][0-9\s().-]{6,38}$/', $phone)) {
+            Response::json(422, ['message' => 'Enter a valid name, email address, and phone number.']);
         }
         try {
             $userId = (int)$_SESSION['user']['id'];
-            $this->users->updateProfile($userId, $name, $email);
+            $this->users->updateProfile($userId, $name, $email, $phone);
             $_SESSION['user']['name'] = $name;
             $_SESSION['user']['email'] = $email;
+            $_SESSION['user']['phone'] = $phone;
             \Smis\Database\ActivityLogger::record('profile_updated', ['name' => $name, 'email' => $email]);
             Response::json(200, ['user' => $_SESSION['user']]);
         } catch (\PDOException $exception) {
@@ -166,6 +169,7 @@ final class AuthController
             'email' => $user['email'],
             'role' => $user['role'],
             'staff_number' => $user['staff_number'] ?? null,
+            'phone' => $user['phone'] ?? null,
             'school_id' => $user['school_id'] !== null ? (int)$user['school_id'] : null,
         ];
         Response::json(200, ['user' => $_SESSION['user']]);

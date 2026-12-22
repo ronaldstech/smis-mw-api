@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS users (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(120) NOT NULL,
     email VARCHAR(254) NOT NULL UNIQUE,
+    phone VARCHAR(40) NOT NULL DEFAULT '',
     password_hash VARCHAR(255) NOT NULL,
     role ENUM('admin', 'system_admin', 'school_admin', 'teacher', 'student', 'parent') NOT NULL DEFAULT 'student',
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
