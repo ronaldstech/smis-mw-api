@@ -59,6 +59,11 @@ final class AuthController
 
     public function loginLogs(): never
     {
+        $role = strtolower(trim((string)($_SESSION['user']['role'] ?? '')));
+        if (!in_array($role, ['admin', 'system_admin'], true)) {
+            Response::json(403, ['message' => 'Only system administrators can view activity logs.']);
+        }
+
         try {
             $pdo = \Smis\Database\Connection::get();
             $pdo->exec("CREATE TABLE IF NOT EXISTS activity_logs (
