@@ -6,12 +6,13 @@ namespace Smis\Subject;
 use PDOException;
 use Smis\Auth\AdminAccess;
 use Smis\Database\MarkRepository;
+use Smis\Database\AssessmentRepository;
 use Smis\Database\ActivityLogger;
 use Smis\Http\Response;
 
 final class MarkController
 {
-    public function __construct(private readonly MarkRepository $marks)
+    public function __construct(private readonly MarkRepository $marks, private readonly AssessmentRepository $assessments)
     {
     }
 
@@ -32,6 +33,7 @@ final class MarkController
 
             $roster = $this->marks->rosterWithMarks($assignment);
             $gradingRules = $this->marks->gradingRulesForAssignment($assignment);
+            $assessmentTypes = $this->assessments->all((int)$assignment['school_id'], (string)$assignment['school_mode']);
         } catch (PDOException $exception) {
             error_log('SMIS marks load failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to load marks right now.']);
@@ -41,6 +43,7 @@ final class MarkController
             'assignment' => $assignment,
             'students' => $roster,
             'grading_rules' => $gradingRules,
+            'assessments' => array_values(array_filter($assessmentTypes, static fn(array $assessment): bool => $assessment['status'] === 'Active')),
         ]);
     }
 
@@ -76,20 +79,27 @@ final class MarkController
                 }
 
                 $rawScore = $entry['score'] ?? null;
-                if ($rawScore === null || $rawScore === '') {
-                    $validatedEntries[] = ['student_id' => (int)$studentId, 'score' => null];
-                    continue;
+                $score = null;
+                if ($rawScore !== null && $rawScore !== '') {
+                    if (!is_numeric($rawScore) || (float)$rawScore < 0 || (float)$rawScore > 100) Response::json(422, ['message' => 'End-of-term scores must be between 0 and 100.']);
+                    $score = (float)$rawScore;
                 }
-
-                if (!is_numeric($rawScore)) {
-                    Response::json(422, ['message' => 'Scores must be numeric values between 0 and 100.']);
+                $rawAssessmentScores = $entry['assessment_scores'] ?? [];
+                if (!is_array($rawAssessmentScores)) Response::json(422, ['message' => 'Assessment scores must be a list.']);
+                $assessmentScores = [];
+                foreach ($rawAssessmentScores as $assessmentEntry) {
+                    if (!is_array($assessmentEntry)) Response::json(422, ['message' => 'Each assessment score must be an object.']);
+                    $assessmentId = filter_var($assessmentEntry['assessment_id'] ?? null, FILTER_VALIDATE_INT);
+                    if ($assessmentId === false || $assessmentId <= 0) Response::json(422, ['message' => 'Select a valid assessment.']);
+                    $assessment = $this->assessments->find((int)$assessmentId, (string)$assignment['school_mode']);
+                    if ($assessment === null || (int)$assessment['school_id'] !== (int)$assignment['school_id'] || $assessment['status'] !== 'Active') Response::json(422, ['message' => 'This assessment is not available for the assignment school.']);
+                    $rawAssessmentScore = $assessmentEntry['score'] ?? null;
+                    if ($rawAssessmentScore === null || $rawAssessmentScore === '') $assessmentScore = null;
+                    elseif (!is_numeric($rawAssessmentScore) || (float)$rawAssessmentScore < 0 || (float)$rawAssessmentScore > (float)$assessment['max_score']) Response::json(422, ['message' => sprintf('Scores for %s must be between 0 and %s.', $assessment['name'], $assessment['max_score'])]);
+                    else $assessmentScore = (float)$rawAssessmentScore;
+                    $assessmentScores[] = ['assessment_id' => (int)$assessmentId, 'score' => $assessmentScore];
                 }
-                $score = (float)$rawScore;
-                if ($score < 0 || $score > 100) {
-                    Response::json(422, ['message' => 'Scores must be between 0 and 100.']);
-                }
-
-                $validatedEntries[] = ['student_id' => (int)$studentId, 'score' => $score];
+                $validatedEntries[] = ['student_id' => (int)$studentId, 'score' => $score, 'assessment_scores' => $assessmentScores];
             }
 
             $userId = isset($_SESSION['user']['id']) ? (int)$_SESSION['user']['id'] : null;

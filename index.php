@@ -16,6 +16,7 @@ require_once __DIR__ . '/src/Database/AcademicYearRepository.php';
 require_once __DIR__ . '/src/Database/SubjectRepository.php';
 require_once __DIR__ . '/src/Database/SubjectTeacherRepository.php';
 require_once __DIR__ . '/src/Database/MarkRepository.php';
+require_once __DIR__ . '/src/Database/AssessmentRepository.php';
 require_once __DIR__ . '/src/Database/GradingKeyRepository.php';
 require_once __DIR__ . '/src/Auth/AuthController.php';
 require_once __DIR__ . '/src/School/SchoolController.php';
@@ -26,6 +27,7 @@ require_once __DIR__ . '/src/AcademicYearController.php';
 require_once __DIR__ . '/src/SubjectController.php';
 require_once __DIR__ . '/src/SubjectTeacherController.php';
 require_once __DIR__ . '/src/MarkController.php';
+require_once __DIR__ . '/src/AssessmentController.php';
 require_once __DIR__ . '/src/GradingKeyController.php';
 require_once __DIR__ . '/src/Router.php';
 require_once __DIR__ . '/src/SchoolMode.php';
@@ -40,6 +42,7 @@ use Smis\Database\AcademicYearRepository;
 use Smis\Database\SubjectRepository;
 use Smis\Database\SubjectTeacherRepository;
 use Smis\Database\MarkRepository;
+use Smis\Database\AssessmentRepository;
 use Smis\Database\GradingKeyRepository;
 use Smis\Database\UserRepository;
 use Smis\Http\Cors;
@@ -53,6 +56,7 @@ use Smis\Settings\AcademicYearController;
 use Smis\Subject\SubjectController;
 use Smis\Subject\SubjectTeacherController;
 use Smis\Subject\MarkController;
+use Smis\Settings\AssessmentController;
 use Smis\Settings\GradingKeyController;
 
 Cors::sendHeaders();
@@ -131,13 +135,16 @@ try {
     }
     $subjectTeachers = new SubjectTeacherController($subjectTeacherRepository);
 
+    $assessmentRepository = new AssessmentRepository($pdo);
+    try { $assessmentRepository->ensureTable(); } catch (\Throwable $e) { error_log('SMIS assessment ensureTable skipped: ' . $e->getMessage()); }
     $markRepository = new MarkRepository($pdo);
     try {
         $markRepository->ensureTable();
     } catch (\Throwable $e) {
         error_log('SMIS mark ensureTable skipped: ' . $e->getMessage());
     }
-    $marks = new MarkController($markRepository);
+    $marks = new MarkController($markRepository, $assessmentRepository);
+    $assessments = new AssessmentController($assessmentRepository);
 
     $gradingKeyRepository = new GradingKeyRepository($pdo);
     try {
@@ -185,6 +192,10 @@ try {
     $router->get('/marks', [$marks, 'index']);
     $router->post('/marks/save', [$marks, 'save']);
     $router->post('/marks/delete', [$marks, 'delete']);
+    $router->get('/assessments', [$assessments, 'index']);
+    $router->post('/assessments/create', [$assessments, 'create']);
+    $router->post('/assessments/update', [$assessments, 'update']);
+    $router->post('/assessments/delete', [$assessments, 'delete']);
     $router->get('/grading-keys', [$gradingKeys, 'index']);
     $router->post('/grading-keys/create', [$gradingKeys, 'create']);
     $router->post('/grading-keys/update', [$gradingKeys, 'update']);

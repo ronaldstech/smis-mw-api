@@ -31,7 +31,7 @@ final class MarkRepository
                 staff_id BIGINT UNSIGNED NOT NULL,
                 student_id BIGINT UNSIGNED NOT NULL,
                 class_level VARCHAR(40) NOT NULL,
-                score DECIMAL(5,2) NOT NULL,
+                score DECIMAL(7,2) NULL,
                 grade VARCHAR(24) NOT NULL DEFAULT '',
                 remark VARCHAR(120) NOT NULL DEFAULT '',
                 entered_by_user_id BIGINT UNSIGNED NULL,
@@ -42,6 +42,25 @@ final class MarkRepository
                 INDEX idx_student_marks_student (student_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         );
+
+        $scoreColumn = $this->pdo->query("SELECT IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'student_marks' AND COLUMN_NAME = 'score'");
+        if ($scoreColumn->fetchColumn() === 'NO') $this->pdo->exec('ALTER TABLE student_marks MODIFY score DECIMAL(7,2) NULL');
+        $this->pdo->exec("CREATE TABLE IF NOT EXISTS student_assessment_marks (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            school_id BIGINT UNSIGNED NOT NULL,
+            school_mode ENUM('day', 'open') NOT NULL DEFAULT 'day',
+            subject_teacher_id BIGINT UNSIGNED NOT NULL,
+            assessment_id BIGINT UNSIGNED NOT NULL,
+            student_id BIGINT UNSIGNED NOT NULL,
+            score DECIMAL(7,2) NOT NULL,
+            entered_by_user_id BIGINT UNSIGNED NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_student_assessment_assignment (school_mode, subject_teacher_id, assessment_id, student_id),
+            INDEX idx_student_assessment_school (school_mode, school_id),
+            INDEX idx_student_assessment_student (student_id),
+            CONSTRAINT fk_student_assessment_type FOREIGN KEY (assessment_id) REFERENCES assessments (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
         $this->tableEnsured = true;
     }
@@ -112,7 +131,7 @@ final class MarkRepository
             'class_level' => $assignment['class_level'],
         ]);
 
-        return array_map(static function (array $row): array {
+        $rows = array_map(static function (array $row): array {
             return [
                 'student_id' => (int)$row['student_id'],
                 'student_number' => $row['student_number'],
@@ -124,8 +143,16 @@ final class MarkRepository
                 'grade' => $row['grade'] ?? '',
                 'remark' => $row['remark'] ?? '',
                 'updated_at' => $row['updated_at'] ?? null,
+                'assessment_scores' => [],
             ];
         }, $statement->fetchAll());
+        $scores = $this->pdo->prepare('SELECT sam.student_id, sam.assessment_id, sam.score FROM student_assessment_marks sam JOIN assessments a ON a.id = sam.assessment_id AND a.school_mode = sam.school_mode WHERE sam.school_mode = :school_mode AND sam.subject_teacher_id = :subject_teacher_id AND sam.school_id = :school_id AND a.school_id = :assessment_school_id');
+        $scores->execute(['school_mode' => $mode, 'subject_teacher_id' => $assignment['id'], 'school_id' => $assignment['school_id'], 'assessment_school_id' => $assignment['school_id']]);
+        $byStudent = [];
+        foreach ($scores->fetchAll() as $score) $byStudent[(int)$score['student_id']][] = ['assessment_id' => (int)$score['assessment_id'], 'score' => (float)$score['score']];
+        foreach ($rows as &$row) $row['assessment_scores'] = $byStudent[$row['student_id']] ?? [];
+        unset($row);
+        return $rows;
     }
 
     public function gradingRulesForAssignment(array $assignment): array
@@ -189,13 +216,16 @@ final class MarkRepository
             'DELETE FROM student_marks
              WHERE school_mode = :school_mode AND subject_teacher_id = :subject_teacher_id AND student_id = :student_id'
         );
+        $upsertAssessment = $this->pdo->prepare('INSERT INTO student_assessment_marks (school_id, school_mode, subject_teacher_id, assessment_id, student_id, score, entered_by_user_id) VALUES (:school_id, :school_mode, :subject_teacher_id, :assessment_id, :student_id, :score, :entered_by_user_id) ON DUPLICATE KEY UPDATE score = VALUES(score), entered_by_user_id = VALUES(entered_by_user_id), updated_at = CURRENT_TIMESTAMP');
+        $deleteAssessment = $this->pdo->prepare('DELETE FROM student_assessment_marks WHERE school_mode = :school_mode AND subject_teacher_id = :subject_teacher_id AND assessment_id = :assessment_id AND student_id = :student_id');
 
         $this->pdo->beginTransaction();
         $savedCount = 0;
 
         try {
             foreach ($entries as $entry) {
-                if ($entry['score'] === null) {
+                $assessmentEntries = $entry['assessment_scores'] ?? [];
+                if ($entry['score'] === null && count($assessmentEntries) === 0) {
                     $delete->execute([
                         'school_mode' => $mode,
                         'subject_teacher_id' => $assignment['id'],
@@ -204,8 +234,8 @@ final class MarkRepository
                     continue;
                 }
 
-                $score = (float)$entry['score'];
-                [$grade, $remark] = $this->resolveGrade($score, $rules);
+                $score = $entry['score'] !== null ? (float)$entry['score'] : null;
+                [$grade, $remark] = $score === null ? ['', ''] : $this->resolveGrade($score, $rules);
                 $upsert->execute([
                     'school_id' => $assignment['school_id'],
                     'school_mode' => $mode,
@@ -215,11 +245,16 @@ final class MarkRepository
                     'staff_id' => $assignment['staff_id'],
                     'student_id' => $entry['student_id'],
                     'class_level' => $assignment['class_level'],
-                    'score' => number_format($score, 2, '.', ''),
+                    'score' => $score === null ? null : number_format($score, 2, '.', ''),
                     'grade' => $grade,
                     'remark' => $remark,
                     'entered_by_user_id' => $enteredByUserId,
                 ]);
+                foreach ($assessmentEntries as $assessmentEntry) {
+                    $params = ['school_mode' => $mode, 'subject_teacher_id' => $assignment['id'], 'assessment_id' => $assessmentEntry['assessment_id'], 'student_id' => $entry['student_id']];
+                    if ($assessmentEntry['score'] === null) $deleteAssessment->execute($params);
+                    else $upsertAssessment->execute($params + ['school_id' => $assignment['school_id'], 'score' => number_format((float)$assessmentEntry['score'], 2, '.', ''), 'entered_by_user_id' => $enteredByUserId]);
+                }
                 $savedCount++;
             }
 
