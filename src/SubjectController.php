@@ -8,7 +8,6 @@ use Smis\Auth\AdminAccess;
 use Smis\Database\SubjectRepository;
 use Smis\Database\ActivityLogger;
 use Smis\Http\Response;
-use Smis\SchoolMode;
 
 final class SubjectController
 {
@@ -23,7 +22,7 @@ final class SubjectController
     {
         AdminAccess::schoolScope();
         try {
-            Response::json(200, ['subjects' => $this->subjects->all(SchoolMode::current())]);
+            Response::json(200, ['subjects' => $this->subjects->all()]);
         } catch (PDOException $exception) {
             error_log('SMIS subjects list failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to load subjects right now.']);
@@ -35,9 +34,9 @@ final class SubjectController
         AdminAccess::schoolScope();
         $data = $this->validate($this->readBody());
         try {
-            $subject = $this->subjects->create($data, SchoolMode::current());
+            $subject = $this->subjects->create($data);
         } catch (PDOException $exception) {
-            if ($exception->getCode() === '23000') Response::json(409, ['message' => 'A subject with that code already exists in this mode.']);
+            if ($exception->getCode() === '23000') Response::json(409, ['message' => 'A subject with that code already exists.']);
             error_log('SMIS subject create failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to create the subject right now.']);
         }
@@ -50,17 +49,16 @@ final class SubjectController
         $schoolScope = AdminAccess::schoolScope();
         $body = $this->readBody();
         $id = $this->validateId($body['id'] ?? null);
-        $mode = SchoolMode::current();
-        $existing = $this->subjects->findById($id, $mode);
+        $existing = $this->subjects->findById($id);
         if ($existing === null) Response::json(404, ['message' => 'Subject not found.']);
         $data = $this->validate($body);
         if ($schoolScope !== null && $data['subject_name'] !== $existing['subject_name']) {
             Response::json(403, ['message' => 'Only system administrators can edit subject names.']);
         }
         try {
-            $subject = $this->subjects->update($id, $data, $mode);
+            $subject = $this->subjects->update($id, $data);
         } catch (PDOException $exception) {
-            if ($exception->getCode() === '23000') Response::json(409, ['message' => 'A subject with that code already exists in this mode.']);
+            if ($exception->getCode() === '23000') Response::json(409, ['message' => 'A subject with that code already exists.']);
             error_log('SMIS subject update failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to update the subject right now.']);
         }
@@ -74,16 +72,15 @@ final class SubjectController
         AdminAccess::requireSystemAdmin();
         $body = $this->readBody();
         $id = $this->validateId($body['id'] ?? null);
-        $mode = SchoolMode::current();
-        $existing = $this->subjects->findById($id, $mode);
+        $existing = $this->subjects->findById($id);
         try {
-            $deleted = $this->subjects->delete($id, $mode);
+            $deleted = $this->subjects->delete($id);
         } catch (PDOException $exception) {
             error_log('SMIS subject delete failed: ' . $exception->getMessage());
             Response::json(500, ['message' => 'Unable to delete the subject right now.']);
         }
         if (!$deleted) Response::json(404, ['message' => 'Subject not found.']);
-        ActivityLogger::record('subject_deleted', $existing ?? ['id' => $id, 'school_mode' => $mode]);
+        ActivityLogger::record('subject_deleted', $existing ?? ['id' => $id]);
         Response::json(200, ['message' => 'Subject deleted successfully.']);
     }
 

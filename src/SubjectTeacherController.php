@@ -128,7 +128,7 @@ final class SubjectTeacherController
         }
 
         $subjectId = filter_var($body['subject_id'] ?? null, FILTER_VALIDATE_INT);
-        if ($subjectId === false || $subjectId <= 0 || !$this->assignments->subjectExistsInMode((int)$subjectId, $mode)) {
+        if ($subjectId === false || $subjectId <= 0 || !$this->assignments->subjectExists((int)$subjectId)) {
             Response::json(422, ['message' => 'Select a valid subject.']);
         }
 

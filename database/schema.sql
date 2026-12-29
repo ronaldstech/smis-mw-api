@@ -116,15 +116,14 @@ CREATE TABLE IF NOT EXISTS academic_years (
 
 CREATE TABLE IF NOT EXISTS subjects (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    school_mode ENUM('day', 'open') NOT NULL DEFAULT 'day',
     subject_code VARCHAR(24) NOT NULL,
     subject_name VARCHAR(120) NOT NULL,
     department ENUM('Sciences', 'Humanities', 'Languages') NOT NULL,
     status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_subjects_mode_code (school_mode, subject_code),
-    INDEX idx_subjects_mode_status (school_mode, status),
+    UNIQUE KEY uq_subjects_code (subject_code),
+    INDEX idx_subjects_status (status),
     INDEX idx_subjects_name (subject_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

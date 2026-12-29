@@ -186,10 +186,10 @@ final class SubjectTeacherRepository
         return (int)$statement->fetchColumn() > 0;
     }
 
-    public function subjectExistsInMode(int $subjectId, string $mode): bool
+    public function subjectExists(int $subjectId): bool
     {
-        $statement = $this->pdo->prepare('SELECT COUNT(*) FROM subjects WHERE id = :id AND school_mode = :school_mode');
-        $statement->execute(['id' => $subjectId, 'school_mode' => $mode]);
+        $statement = $this->pdo->prepare('SELECT COUNT(*) FROM subjects WHERE id = :id');
+        $statement->execute(['id' => $subjectId]);
         return (int)$statement->fetchColumn() > 0;
     }
 
