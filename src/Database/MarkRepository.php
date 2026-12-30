@@ -218,6 +218,18 @@ final class MarkRepository
         );
         $upsertAssessment = $this->pdo->prepare('INSERT INTO student_assessment_marks (school_id, school_mode, subject_teacher_id, assessment_id, student_id, score, entered_by_user_id) VALUES (:school_id, :school_mode, :subject_teacher_id, :assessment_id, :student_id, :score, :entered_by_user_id) ON DUPLICATE KEY UPDATE score = VALUES(score), entered_by_user_id = VALUES(entered_by_user_id), updated_at = CURRENT_TIMESTAMP');
         $deleteAssessment = $this->pdo->prepare('DELETE FROM student_assessment_marks WHERE school_mode = :school_mode AND subject_teacher_id = :subject_teacher_id AND assessment_id = :assessment_id AND student_id = :student_id');
+        $assessmentsStmt = $this->pdo->prepare("SELECT id, weight, max_score FROM assessments WHERE school_id = :school_id AND school_mode = :school_mode AND status = 'Active'");
+        $assessmentsStmt->execute(['school_id' => $assignment['school_id'], 'school_mode' => $mode]);
+        $activeAssessments = [];
+        $assessmentWeightSum = 0.0;
+        foreach ($assessmentsStmt->fetchAll() as $aRow) {
+            $aId = (int)$aRow['id'];
+            $weight = (float)$aRow['weight'];
+            $activeAssessments[$aId] = ['weight' => $weight, 'max_score' => (float)$aRow['max_score']];
+            $assessmentWeightSum += $weight;
+        }
+        $endTermWeight = max(0.0, 100.0 - $assessmentWeightSum);
+        $studentAssessmentsStmt = $this->pdo->prepare('SELECT assessment_id, score FROM student_assessment_marks WHERE school_mode = :school_mode AND subject_teacher_id = :subject_teacher_id AND student_id = :student_id');
 
         $this->pdo->beginTransaction();
         $savedCount = 0;
@@ -225,7 +237,32 @@ final class MarkRepository
         try {
             foreach ($entries as $entry) {
                 $assessmentEntries = $entry['assessment_scores'] ?? [];
-                if ($entry['score'] === null && count($assessmentEntries) === 0) {
+                foreach ($assessmentEntries as $assessmentEntry) {
+                    $params = ['school_mode' => $mode, 'subject_teacher_id' => $assignment['id'], 'assessment_id' => $assessmentEntry['assessment_id'], 'student_id' => $entry['student_id']];
+                    if ($assessmentEntry['score'] === null) $deleteAssessment->execute($params);
+                    else $upsertAssessment->execute($params + ['school_id' => $assignment['school_id'], 'score' => number_format((float)$assessmentEntry['score'], 2, '.', ''), 'entered_by_user_id' => $enteredByUserId]);
+                }
+
+                $studentAssessmentsStmt->execute([
+                    'school_mode' => $mode,
+                    'subject_teacher_id' => $assignment['id'],
+                    'student_id' => $entry['student_id'],
+                ]);
+                $savedAssessmentRows = $studentAssessmentsStmt->fetchAll();
+                $assessmentWeighted = 0.0;
+                $hasAnyAssessment = false;
+                foreach ($savedAssessmentRows as $saRow) {
+                    $aId = (int)$saRow['assessment_id'];
+                    if (!isset($activeAssessments[$aId]) || $saRow['score'] === null) continue;
+                    $meta = $activeAssessments[$aId];
+                    if ($meta['max_score'] > 0) {
+                        $assessmentWeighted += ((float)$saRow['score'] / $meta['max_score']) * $meta['weight'];
+                    }
+                    $hasAnyAssessment = true;
+                }
+
+                $score = $entry['score'] !== null ? (float)$entry['score'] : null;
+                if ($score === null && !$hasAnyAssessment) {
                     $delete->execute([
                         'school_mode' => $mode,
                         'subject_teacher_id' => $assignment['id'],
@@ -234,8 +271,10 @@ final class MarkRepository
                     continue;
                 }
 
-                $score = $entry['score'] !== null ? (float)$entry['score'] : null;
-                [$grade, $remark] = $score === null ? ['', ''] : $this->resolveGrade($score, $rules);
+                $endTermWeighted = $score === null ? 0.0 : ($score / 100.0) * $endTermWeight;
+                $totalScore = $endTermWeighted + $assessmentWeighted;
+                [$grade, $remark] = $this->resolveGrade($totalScore, $rules);
+
                 $upsert->execute([
                     'school_id' => $assignment['school_id'],
                     'school_mode' => $mode,
@@ -250,11 +289,6 @@ final class MarkRepository
                     'remark' => $remark,
                     'entered_by_user_id' => $enteredByUserId,
                 ]);
-                foreach ($assessmentEntries as $assessmentEntry) {
-                    $params = ['school_mode' => $mode, 'subject_teacher_id' => $assignment['id'], 'assessment_id' => $assessmentEntry['assessment_id'], 'student_id' => $entry['student_id']];
-                    if ($assessmentEntry['score'] === null) $deleteAssessment->execute($params);
-                    else $upsertAssessment->execute($params + ['school_id' => $assignment['school_id'], 'score' => number_format((float)$assessmentEntry['score'], 2, '.', ''), 'entered_by_user_id' => $enteredByUserId]);
-                }
                 $savedCount++;
             }
 
